@@ -130,6 +130,7 @@ export default definePlugin({
   name: 'My First Plugin',
   version: '1.0.0',
   description: 'My first Blueprin plugin',
+  permissions: ['events:listen', 'hooks:register'],
 
   activate(ctx) {
     ctx.events.on('blueprin:project:created', (data) => {
@@ -171,8 +172,8 @@ npm run dev
 ├── Core
 │   ├── BlueprinSDK        @alvinahmad/blueprin-sdk
 │   ├── PluginManager      @alvinahmad/blueprin-sdk/core
-│   ├── EventBus           @alvinahmad/blueprin-sdk/events
-│   ├── HookRegistry       @alvinahmad/blueprin-sdk/hooks
+│   ├── EventBus           @alvinahmad/blueprin-sdk/core
+│   ├── HookRegistry       @alvinahmad/blueprin-sdk/core
 │   └── StorageAdapter     @alvinahmad/blueprin-sdk/storage
 │
 ├── Domain Clients
@@ -203,7 +204,7 @@ import { IKKClient } from '@alvinahmad/blueprin-sdk/ikk';
 
 The same ESM/CommonJS/TypeScript contract is available for `auth`, `bim`,
 `client`, `collab`, `connector`, `core`, `events`, `field`, `formula`, `hooks`,
-`license`, `marketplace`, `material`, `openrouter`, `preferences`, `project`,
+`ikk`, `license`, `marketplace`, `material`, `openrouter`, `preferences`, `project`,
 `rab`, `report`, `schedule`, `schemas`, `storage`, `takeoff`, `telemetry`, `ui`,
 `utils`, `webhook`, and `workforce`. See
 [`docs/api-reference.md`](docs/api-reference.md) for browser and SSR guidance.

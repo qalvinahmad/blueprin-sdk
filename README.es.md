@@ -122,6 +122,7 @@ export default definePlugin({
   name: 'My First Plugin',
   version: '1.0.0',
   description: 'My first Blueprin plugin',
+  permissions: ['events:listen', 'hooks:register'],
 
   activate(ctx) {
     ctx.events.on('blueprin:project:created', (data) => {
@@ -163,8 +164,8 @@ npm run dev
 ├── Core
 │   ├── BlueprinSDK        @alvinahmad/blueprin-sdk
 │   ├── PluginManager      @alvinahmad/blueprin-sdk/core
-│   ├── EventBus           @alvinahmad/blueprin-sdk/events
-│   ├── HookRegistry       @alvinahmad/blueprin-sdk/hooks
+│   ├── EventBus           @alvinahmad/blueprin-sdk/core
+│   ├── HookRegistry       @alvinahmad/blueprin-sdk/core
 │   └── StorageAdapter     @alvinahmad/blueprin-sdk/storage
 │
 ├── Domain Clients

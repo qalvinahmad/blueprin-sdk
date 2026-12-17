@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Improved `ReportClient` with data generator bindings and custom layout templates.
 - Explicitly documented the `React >= 18.0.0` peer-dependency requirement in the README for UI Plugins.
+
+### Fixed
+- README (all languages): the "Create Your First Plugin" example now declares `permissions: ['events:listen', 'hooks:register']`; without them `ctx.events.on` / `ctx.hooks.register` throw `Permission denied`.
+- README (all languages): `EventBus` and `HookRegistry` are exported from `@alvinahmad/blueprin-sdk/core` (and the root entry), not from the `/events` and `/hooks` subpaths.
+
 ## [1.0.1] - 2026-08-02
 
 ### Fixed
