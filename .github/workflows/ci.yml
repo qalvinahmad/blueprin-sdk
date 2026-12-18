@@ -16,7 +16,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: [18, 20, 22]
+        # Node 18/20: the published package is still built and smoke-tested
+        # (engines >=18). The dev tooling (vitest 5, eslint 10) needs Node >=22.12,
+        # so lint, type check and the unit tests run on 22 and 24.
+        node-version: [18, 20, 22, 24]
 
     steps:
       - name: Checkout repository
@@ -35,9 +38,11 @@ jobs:
         run: npm ci
 
       - name: Run linter
+        if: matrix.node-version >= 22
         run: npm run lint --if-present
 
       - name: Run type check
+        if: matrix.node-version >= 22
         run: npm run typecheck --if-present
 
       - name: Build SDK
@@ -47,9 +52,11 @@ jobs:
         run: npm run test:package
 
       - name: Run tests
+        if: matrix.node-version >= 22
         run: npm run test:coverage
 
       - name: Upload coverage reports to Codecov
+        if: matrix.node-version >= 22
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -71,7 +78,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
@@ -95,7 +102,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           registry-url: 'https://registry.npmjs.org'
 
