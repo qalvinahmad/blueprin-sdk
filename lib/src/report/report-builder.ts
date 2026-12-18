@@ -29,22 +29,118 @@
  * ```
  */
 
+/*
+ * Report data is whatever the registered data sources return, so it is
+ * arbitrary, caller-defined JSON. These callback signatures are implemented by
+ * plugin authors and keep `any` for their inputs as part of the 1.x API:
+ * narrowing them to `unknown` would break existing `generate`/fetcher code.
+ */
+/* eslint-disable @typescript-eslint/no-explicit-any -- see comment above */
+/** Data passed to {@link ReportTypeConfig.generate}, keyed by data source name. */
+export type ReportData = Record<string, any>;
+
+/** Options passed to {@link ReportBuilder.generate} and forwarded to data sources. */
+type ReportSourceOptions = Record<string, any>;
+
 export interface ReportTypeConfig {
   id: string;
   name: string;
   description?: string;
   dataSources: string[];
   formatter: string;
-  generate: (data: Record<string, any>) => any;
+  generate: (data: ReportData) => any;
 }
 
 export interface DataSourceFetcher {
-  (options?: any): Promise<any> | any;
+  (options?: ReportSourceOptions): Promise<any> | any;
 }
 
 export interface FormatterFn {
-  (data: any, options?: any): string;
+  (data: any, options?: FormatterOptions): string;
 }
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Options the builder passes to a {@link FormatterFn}. */
+export interface FormatterOptions {
+  /** Column order; defaults to the keys of the first row. */
+  headers?: string[];
+}
+
+type Row = Record<string, unknown>;
+
+interface CostLine { subtotal?: number }
+
+interface AhsRow {
+  kode?: string;
+  name?: string;
+  uraian?: string;
+  satuan?: string;
+  harga?: number;
+  materials?: CostLine[];
+  labor?: CostLine[];
+  equipment?: CostLine[];
+  [key: string]: unknown;
+}
+
+interface RabItemRow {
+  kategori?: string;
+  uraian?: string;
+  nama_item?: string;
+  volume?: number;
+  satuan?: string;
+  harga_satuan?: number;
+}
+
+interface MaterialRow {
+  nama?: string;
+  name?: string;
+  kategori?: string;
+  category?: string;
+  satuan?: string;
+  unit?: string;
+  harga?: number;
+  price?: number;
+  total_used?: number;
+}
+
+interface WorkerRow {
+  name?: string;
+  role?: string;
+  daily_rate?: number;
+  overtime_rate?: number;
+  days_present?: number;
+}
+
+interface ScheduleTaskRow {
+  title?: string;
+  status?: string;
+  priority?: string;
+  start_date?: string;
+  due_date?: string;
+  completed_date?: string;
+}
+
+interface ScheduleData {
+  phases?: unknown[];
+  tasks?: ScheduleTaskRow[];
+  startDate?: string;
+  workDaysPerWeek?: number;
+}
+
+interface ProjectData {
+  name?: string;
+  status_proyek?: string;
+  location?: string;
+  deadline?: string;
+  budget?: number;
+  client_name?: string;
+  building_area_m2?: number;
+}
+
+const sumSubtotals = (lines: CostLine[] = []) =>
+  lines.reduce((s, line) => s + (line.subtotal || 0), 0);
+
+const rabLineTotal = (item: RabItemRow) => (item.volume || 0) * (item.harga_satuan || 0);
 
 export class ReportBuilder {
   public dataSources: Map<string, DataSourceFetcher>;
@@ -70,7 +166,7 @@ export class ReportBuilder {
       const items = Array.isArray(data) ? data : [data];
       if (!items.length) return '';
       const headers = options?.headers || Object.keys(items[0]);
-      const rows = items.map((row: any) =>
+      const rows = items.map((row: Row) =>
         headers.map((h: string) => {
           const val = row[h];
           if (typeof val === 'string' && (val.includes(',') || val.includes('"'))) {
@@ -90,7 +186,7 @@ export class ReportBuilder {
       const headers = options?.headers || Object.keys(items[0]);
       const headerRow = `| ${headers.join(' | ')} |`;
       const separatorRow = `| ${headers.map(() => '---').join(' | ')} |`;
-      const rows = items.map((row: any) =>
+      const rows = items.map((row: Row) =>
         `| ${headers.map((h: string) => String(row[h] ?? '')).join(' | ')} |`
       );
       return [headerRow, separatorRow, ...rows].join('\n');
@@ -101,7 +197,7 @@ export class ReportBuilder {
       if (!items.length) return '<table></table>';
       const headers = options?.headers || Object.keys(items[0]);
       const ths = headers.map((h: string) => `<th>${h}</th>`).join('');
-      const rows = items.map((row: any) => {
+      const rows = items.map((row: Row) => {
         const tds = headers.map((h: string) => `<td>${row[h] ?? ''}</td>`).join('');
         return `<tr>${tds}</tr>`;
       }).join('');
@@ -116,8 +212,9 @@ export class ReportBuilder {
       description: 'List of work items with unit prices and quantities',
       dataSources: ['ahs', 'materials'],
       formatter: 'csv',
-      generate: (data: any) => {
-        return (data.ahs || []).map((ahsItem: any) => ({
+      generate: (data) => {
+        const ahs: AhsRow[] = data.ahs || [];
+        return ahs.map((ahsItem) => ({
           code: ahsItem.kode,
           description: ahsItem.name || ahsItem.uraian,
           unit: ahsItem.satuan,
@@ -132,11 +229,9 @@ export class ReportBuilder {
       description: 'Detailed cost breakdown with materials, labor, and equipment',
       dataSources: ['ahs', 'materials', 'labor', 'equipment'],
       formatter: 'csv',
-      generate: (data: any) => {
-        const total = (data.ahs || []).reduce(
-          (sum: number, item: any) => sum + (item.harga || 0),
-          0
-        );
+      generate: (data) => {
+        const ahs: AhsRow[] = data.ahs || [];
+        const total = ahs.reduce((sum, item) => sum + (item.harga || 0), 0);
         return {
           items: data.ahs || [],
           total,
@@ -151,21 +246,13 @@ export class ReportBuilder {
       description: 'Complete RAB with material, labor, and equipment cost breakdown',
       dataSources: ['ahs', 'materials', 'labor', 'equipment'],
       formatter: 'markdown',
-      generate: (data: any) => {
-        return (data.ahs || []).map((item: any) => ({
+      generate: (data) => {
+        const ahs: AhsRow[] = data.ahs || [];
+        return ahs.map((item) => ({
           ...item,
-          material_cost: (item.materials || []).reduce(
-            (s: number, m: any) => s + (m.subtotal || 0),
-            0
-          ),
-          labor_cost: (item.labor || []).reduce(
-            (s: number, u: any) => s + (u.subtotal || 0),
-            0
-          ),
-          equipment_cost: (item.equipment || []).reduce(
-            (s: number, a: any) => s + (a.subtotal || 0),
-            0
-          ),
+          material_cost: sumSubtotals(item.materials),
+          labor_cost: sumSubtotals(item.labor),
+          equipment_cost: sumSubtotals(item.equipment),
         }));
       },
     });
@@ -176,9 +263,9 @@ export class ReportBuilder {
       description: 'Aggregated RAB totals by category',
       dataSources: ['rab_items'],
       formatter: 'csv',
-      generate: (data: any) => {
-        const items = data.rab_items || [];
-        const grouped: Record<string, any> = {};
+      generate: (data) => {
+        const items: RabItemRow[] = data.rab_items || [];
+        const grouped: Record<string, { category: string; total: number; count: number }> = {};
         for (const item of items) {
           const cat = item.kategori || 'Other';
           if (!grouped[cat]) {
@@ -197,9 +284,9 @@ export class ReportBuilder {
       description: 'Material quantities and costs across all work items',
       dataSources: ['materials', 'ahs'],
       formatter: 'csv',
-      generate: (data: any) => {
-        const materials = data.materials || [];
-        return materials.map((m: any) => ({
+      generate: (data) => {
+        const materials: MaterialRow[] = data.materials || [];
+        return materials.map((m) => ({
           name: m.nama || m.name,
           category: m.kategori || m.category,
           unit: m.satuan || m.unit,
@@ -216,9 +303,9 @@ export class ReportBuilder {
       description: 'Workforce roles, rates, and attendance summary',
       dataSources: ['workforce'],
       formatter: 'csv',
-      generate: (data: any) => {
-        const workers = data.workforce || [];
-        return workers.map((w: any) => ({
+      generate: (data) => {
+        const workers: WorkerRow[] = data.workforce || [];
+        return workers.map((w) => ({
           name: w.name,
           role: w.role,
           daily_rate: w.daily_rate,
@@ -235,11 +322,11 @@ export class ReportBuilder {
       description: 'Project schedule phases and tasks with dates',
       dataSources: ['schedule'],
       formatter: 'json',
-      generate: (data: any) => {
-        const schedule = data.schedule || {};
+      generate: (data) => {
+        const schedule: ScheduleData = data.schedule || {};
         return {
           phases: schedule.phases || [],
-          tasks: (schedule.tasks || []).map((t: any) => ({
+          tasks: (schedule.tasks || []).map((t) => ({
             title: t.title,
             status: t.status,
             priority: t.priority,
@@ -259,13 +346,10 @@ export class ReportBuilder {
       description: 'Project metadata, status, and key metrics',
       dataSources: ['project', 'rab_items', 'schedule'],
       formatter: 'json',
-      generate: (data: any) => {
-        const project = data.project || {};
-        const rabItems = data.rab_items || [];
-        const totalRAB = rabItems.reduce(
-          (sum: number, item: any) => sum + (item.volume || 0) * (item.harga_satuan || 0),
-          0
-        );
+      generate: (data) => {
+        const project: ProjectData = data.project || {};
+        const rabItems: RabItemRow[] = data.rab_items || [];
+        const totalRAB = rabItems.reduce((sum, item) => sum + rabLineTotal(item), 0);
         return {
           name: project.name,
           status: project.status_proyek,
@@ -287,23 +371,20 @@ export class ReportBuilder {
       description: 'Detailed cost analysis with overhead, profit, and tax calculations',
       dataSources: ['rab_items'],
       formatter: 'csv',
-      generate: (data: any) => {
-        const items = data.rab_items || [];
-        const subtotal = items.reduce(
-          (sum: number, item: any) => sum + (item.volume || 0) * (item.harga_satuan || 0),
-          0
-        );
+      generate: (data) => {
+        const items: RabItemRow[] = data.rab_items || [];
+        const subtotal = items.reduce((sum, item) => sum + rabLineTotal(item), 0);
         const overhead = subtotal * 0.05;
         const profit = subtotal * 0.10;
         const tax = (subtotal + overhead + profit) * 0.11;
         const grandTotal = subtotal + overhead + profit + tax;
         return {
-          items: items.map((item: any) => ({
+          items: items.map((item) => ({
             name: item.uraian || item.nama_item,
             volume: item.volume,
             unit: item.satuan,
             unit_price: item.harga_satuan,
-            subtotal: (item.volume || 0) * (item.harga_satuan || 0),
+            subtotal: rabLineTotal(item),
           })),
           summary: {
             subtotal,
@@ -351,12 +432,12 @@ export class ReportBuilder {
    * @param options - Generation options (format, filters, etc.)
    * @returns Generated report data
    */
-  async generate(reportType: string, options: any = {}) {
+  async generate(reportType: string, options: ReportSourceOptions = {}) {
     const config = this.reportTypes.get(reportType);
     if (!config) throw new Error(`Report type "${reportType}" not found.`);
 
     // Collect data from all registered data sources
-    const data: Record<string, any> = {};
+    const data: ReportData = {};
     for (const sourceName of config.dataSources) {
       const fetcher = this.dataSources.get(sourceName);
       if (fetcher) {

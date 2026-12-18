@@ -1,7 +1,7 @@
 import type { AhsItem, ListAhsParams, ApiResponse } from './types.js';
 
 export class AhsClient {
-  constructor(private requestFn: <T>(endpoint: string, params?: Record<string, any>) => Promise<ApiResponse<T>>) {}
+  constructor(private requestFn: <T>(endpoint: string, params?: object) => Promise<ApiResponse<T>>) {}
 
   /**
    * List or search unit price analysis (AHS - Analisa Harga Satuan) items

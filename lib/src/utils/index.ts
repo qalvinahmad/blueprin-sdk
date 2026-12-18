@@ -124,7 +124,7 @@ export function formatRelativeTime(date: string | Date, locale: 'id' | 'en' = 'i
  * @returns Merged class string
  */
 export function cn(...args: any[]): string {
-  const classes: any[] = [];
+  const classes: string[] = [];
   for (const arg of args) {
     if (!arg) continue;
     if (typeof arg === 'string') {
@@ -169,8 +169,8 @@ export function generateId(): string {
  * @param ms - Delay in milliseconds (default: 300)
  * @returns Debounced wrapper function
  */
-export function debounce<T extends (...args: any[]) => any>(fn: T, ms = 300): (...args: Parameters<T>) => void {
-  let timer: any;
+export function debounce<T extends (...args: any[]) => unknown>(fn: T, ms = 300): (...args: Parameters<T>) => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   return (...args: Parameters<T>) => {
     clearTimeout(timer);
     timer = setTimeout(() => fn(...args), ms);
@@ -215,7 +215,7 @@ export function pick<T extends object, K extends keyof T>(obj: T, keys: K[]): Pi
 export function omit<T extends object, K extends keyof T>(obj: T, keys: K[]): Omit<T, K> {
   const result = { ...obj };
   for (const key of keys) {
-    delete (result as any)[key];
+    delete (result as Partial<T>)[key];
   }
   return result;
 }
@@ -228,9 +228,9 @@ export function omit<T extends object, K extends keyof T>(obj: T, keys: K[]): Om
  * @param limit - Time window limit in milliseconds (default: 300)
  * @returns Throttled wrapper function
  */
-export function throttle<T extends (...args: any[]) => any>(fn: T, limit = 300): (...args: Parameters<T>) => void {
+export function throttle<T extends (...args: any[]) => unknown>(fn: T, limit = 300): (...args: Parameters<T>) => void {
   let inThrottle = false;
-  return function (this: any, ...args: Parameters<T>) {
+  return function (this: unknown, ...args: Parameters<T>) {
     if (!inThrottle) {
       fn.apply(this, args);
       inThrottle = true;

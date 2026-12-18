@@ -12,9 +12,14 @@
  */
 
 import { PLUGIN_API_VERSION } from '../core/constants.js';
+import type { LoggerLike } from '../core/deps.js';
+
+/** Event properties / metric tags supplied by the caller. Any plain object is accepted. */
+export type TelemetryProperties = object;
 
 export interface TelemetryEventPayload {
   event: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caller-defined properties, read by handlers; `any` is part of the 1.x API
   payload: Record<string, any>;
   appId: string;
   pluginId: string | null;
@@ -31,9 +36,9 @@ export interface TelemetryTrackOptions {
 export type TelemetryHandler = (eventData: TelemetryEventPayload) => void | Promise<void>;
 
 export interface ScopedTelemetry {
-  track: (eventName: string, payload?: Record<string, any>, options?: TelemetryTrackOptions) => Promise<TelemetryEventPayload | null>;
-  recordMetric: (name: string, value: number, unit?: string, tags?: Record<string, any>) => void;
-  reportHealth: (status: HealthStatus, metadata?: Record<string, any>) => void;
+  track: (eventName: string, payload?: TelemetryProperties, options?: TelemetryTrackOptions) => Promise<TelemetryEventPayload | null>;
+  recordMetric: (name: string, value: number, unit?: string, tags?: TelemetryProperties) => void;
+  reportHealth: (status: HealthStatus, metadata?: TelemetryProperties) => void;
   startTimer: (name: string) => () => number;
   isEnabled: () => boolean;
 }
@@ -51,11 +56,29 @@ export interface HealthReport {
   hooksRegisterd: number;
   listenersRegistered: number;
   uptimeMs: number;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caller-defined metadata; `any` is part of the 1.x API
   metadata?: Record<string, any>;
 }
 
+/** Well-known keys of the metadata passed to `reportHealth`; extra keys are copied onto the report. */
+interface HealthMetadata {
+  apiCallsCount?: number;
+  hooksRegistered?: number;
+  listenersRegistered?: number;
+  loadTimeMs?: number;
+  memoryUsageMb?: number;
+  [key: string]: unknown;
+}
+
+interface MetricSample {
+  value: number;
+  unit: string;
+  tags: TelemetryProperties;
+  timestamp: number;
+}
+
 export interface TelemetryManagerOptions {
-  logger?: any;
+  logger?: Partial<LoggerLike>;
   appId?: string;
   enabled?: boolean;
   ingestUrl?: string;
@@ -65,7 +88,7 @@ export interface TelemetryManagerOptions {
 }
 
 export class TelemetryManager {
-  private _logger: any;
+  private _logger: Partial<LoggerLike> | undefined;
   private _appId: string;
   private _enabled: boolean;
   private _handlers: Set<TelemetryHandler>;
@@ -73,9 +96,9 @@ export class TelemetryManager {
   private _flushIntervalMs: number;
   private _batchSize: number;
   private _batch: TelemetryEventPayload[];
-  private _flushTimer: any;
+  private _flushTimer: ReturnType<typeof setInterval> | null = null;
   private _sessionId: string;
-  private _metricsBuffer: Map<string, any[]>;
+  private _metricsBuffer: Map<string, MetricSample[]>;
   private _healthState: Map<string, HealthReport>;
   private _timers: Map<string, number>;
   private _startTime: number;
@@ -160,7 +183,7 @@ export class TelemetryManager {
 
   async track(
     eventName: string,
-    payload: Record<string, any> = {},
+    payload: TelemetryProperties = {},
     options: TelemetryTrackOptions = {}
   ): Promise<TelemetryEventPayload | null> {
     if (!this._enabled) return null;
@@ -170,7 +193,7 @@ export class TelemetryManager {
       event: eventName,
       payload: this._sanitizePayload(payload),
       appId: this._appId,
-      pluginId: options.pluginId || payload.pluginId || null,
+      pluginId: options.pluginId || (payload as { pluginId?: string }).pluginId || null,
       timestamp: Date.now(),
       sdkVersion: PLUGIN_API_VERSION,
       sessionId: this._sessionId,
@@ -200,7 +223,7 @@ export class TelemetryManager {
     return eventData;
   }
 
-  private _sanitizePayload(payload: Record<string, any>): Record<string, any> {
+  private _sanitizePayload(payload: TelemetryProperties): Record<string, unknown> {
     const sensitive = /token|secret|password|api[-_]?key|authorization|cookie/i;
     return Object.fromEntries(
       Object.entries(payload).map(([key, value]) => [
@@ -215,7 +238,7 @@ export class TelemetryManager {
     metricName: string,
     value: number,
     unit: string = 'ms',
-    tags: Record<string, any> = {}
+    tags: TelemetryProperties = {}
   ): void {
     const key = `${pluginId}:${metricName}`;
     if (!this._metricsBuffer.has(key)) {
@@ -245,19 +268,20 @@ export class TelemetryManager {
   reportHealth(
     pluginId: string,
     status: HealthStatus,
-    metadata: Record<string, any> = {}
+    metadata: TelemetryProperties = {}
   ): void {
+    const meta = metadata as HealthMetadata;
     const prev = this._healthState.get(pluginId);
     const report: HealthReport = {
       pluginId,
       status,
       errorCount: (prev?.errorCount || 0) + (status === 'error' ? 1 : 0),
       warningCount: (prev?.warningCount || 0) + (status === 'degraded' ? 1 : 0),
-      apiCallsCount: metadata.apiCallsCount || prev?.apiCallsCount || 0,
-      hooksRegisterd: metadata.hooksRegistered || prev?.hooksRegisterd || 0,
-      listenersRegistered: metadata.listenersRegistered || prev?.listenersRegistered || 0,
+      apiCallsCount: meta.apiCallsCount || prev?.apiCallsCount || 0,
+      hooksRegisterd: meta.hooksRegistered || prev?.hooksRegisterd || 0,
+      listenersRegistered: meta.listenersRegistered || prev?.listenersRegistered || 0,
       uptimeMs: Date.now() - this._startTime,
-      ...metadata,
+      ...meta,
     };
     this._healthState.set(pluginId, report);
 

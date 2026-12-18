@@ -11,6 +11,8 @@
  * Each step is pluggable and can be extended by plugins via hooks.
  */
 
+import type { HooksLike, LoggerLike } from '../core/deps.js';
+
 export interface CostComponent {
   id: string;
   name: string;
@@ -73,6 +75,7 @@ export interface FormulaResult {
     equipment: number;
     other: number;
   };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- pipeline-defined metadata; `any` is part of the 1.x API
   metadata: Record<string, any>;
 }
 
@@ -106,12 +109,25 @@ const DEFAULT_TAX: TaxConfig = {
   pphRate: 0.0,
 };
 
+/** Fields read from each component of an AHS catalog entry (DB column names). */
+interface AhsCatalogComponent {
+  material_id?: string;
+  detail_id?: string;
+  nama?: string;
+  komponen?: string;
+  kategori?: string;
+  koefisien?: number;
+  satuan?: string;
+  harga_satuan?: number;
+  hargaSatuan?: number;
+}
+
 export class FormulaEngine {
   private _pipelines: Map<string, FormulaPipeline>;
-  private _hooks: any;
-  private _logger: any;
+  private _hooks: HooksLike | undefined;
+  private _logger: Partial<LoggerLike> | undefined;
 
-  constructor({ hooks, logger }: { hooks?: any; logger?: any } = {}) {
+  constructor({ hooks, logger }: { hooks?: HooksLike; logger?: Partial<LoggerLike> } = {}) {
     this._pipelines = new Map();
     this._hooks = hooks;
     this._logger = logger;
@@ -306,8 +322,9 @@ export class FormulaEngine {
   /**
    * Build a FormulaContext from a unit price analysis catalog entry.
    */
-  static fromAhsEntry(ahsEntry: any, options: Partial<FormulaContext> = {}): FormulaContext {
-    const components: CostComponent[] = (ahsEntry.components || []).map((c: any) => ({
+  static fromAhsEntry(ahsEntry: object, options: Partial<FormulaContext> = {}): FormulaContext {
+    const entry = ahsEntry as { components?: AhsCatalogComponent[] };
+    const components: CostComponent[] = (entry.components || []).map((c) => ({
       id: c.material_id || c.detail_id || `comp-${Math.random().toString(36).slice(2)}`,
       name: c.nama || c.komponen || 'Unknown',
       category: FormulaEngine.normalizeCategory(c.kategori),
@@ -332,7 +349,7 @@ export class FormulaEngine {
   /**
    * Normalize category from various DB spellings to canonical form.
    */
-  static normalizeCategory(raw: string): 'MATERIAL' | 'UPAH' | 'ALAT' | 'OTHER' {
+  static normalizeCategory(raw?: string | null): 'MATERIAL' | 'UPAH' | 'ALAT' | 'OTHER' {
     const k = String(raw || '').toUpperCase();
     if (k === 'BAHAN' || k === 'MATERIAL') return 'MATERIAL';
     if (['UPAH', 'TENAGA', 'TENAGA_KERJA', 'KERJA', 'PEKERJA', 'JASA', 'LABOR'].includes(k)) return 'UPAH';

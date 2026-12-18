@@ -3,6 +3,7 @@
  */
 
 import { generateId } from '../utils/index.js';
+import type { EventsLike, HooksLike, StorageLike } from '../core/deps.js';
 
 export interface WorkerInput {
   name: string;
@@ -19,20 +20,43 @@ export interface AttendanceInput {
   notes?: string;
 }
 
-export class WorkforceClient {
-  private _storage: any;
-  private _hooks: any;
-  private _events: any;
+/** A stored worker record (as created by {@link WorkforceClient.addWorker}). */
+interface WorkerRecord {
+  id: string;
+  name: string;
+  role: string;
+  daily_rate: number;
+  overtime_rate: number;
+}
 
-  constructor({ storage, hooks, events }: { storage: any; hooks: any; events: any }) {
+/** A stored attendance record (as created by {@link WorkforceClient.logAttendance}). */
+interface AttendanceRecord {
+  date: string;
+  status: string;
+  overtime_hours?: number;
+}
+
+/** Filters accepted by {@link WorkforceClient.listWorkers}; unknown keys are ignored. */
+interface WorkerFilters {
+  role?: string;
+  search?: string;
+}
+
+export class WorkforceClient {
+  private _storage: StorageLike;
+  private _hooks: HooksLike;
+  private _events: EventsLike;
+
+  constructor({ storage, hooks, events }: { storage: StorageLike; hooks: HooksLike; events: EventsLike }) {
     this._storage = storage;
     this._hooks = hooks;
     this._events = events;
   }
 
-  async listWorkers(projectId: string, filters: any = {}) {
+  async listWorkers(projectId: string, filterOptions: object = {}) {
+    const filters = filterOptions as WorkerFilters;
     const all = (await this._storage.get(`workers:${projectId}`)) || [];
-    return all.filter((w: any) => {
+    return all.filter((w: WorkerRecord) => {
       if (filters.role && w.role !== filters.role) return false;
       if (filters.search && !w.name.toLowerCase().includes(filters.search.toLowerCase())) return false;
       return true;
@@ -93,11 +117,11 @@ export class WorkforceClient {
 
   async calculateWages(projectId: string, workerId: string, periodStart: string, periodEnd: string) {
     const workers = await this.listWorkers(projectId);
-    const worker = workers.find((w: any) => w.id === workerId);
+    const worker = workers.find((w: WorkerRecord) => w.id === workerId);
     if (!worker) throw new Error(`Worker "${workerId}" not found`);
 
     const records = await this.listAttendance(projectId, workerId);
-    const filtered = records.filter((r: any) => {
+    const filtered = records.filter((r: AttendanceRecord) => {
       const d = new Date(r.date);
       return d >= new Date(periodStart) && d <= new Date(periodEnd);
     });
@@ -124,7 +148,7 @@ export class WorkforceClient {
       baseWages: totalWages,
       overtimeWages: totalOvertime,
       total: totalWages + totalOvertime,
-      daysPresent: filtered.filter((r: any) => r.status === 'PRESENT' || r.status === 'HALF_DAY').length
+      daysPresent: filtered.filter((r: AttendanceRecord) => r.status === 'PRESENT' || r.status === 'HALF_DAY').length
     };
   }
 }

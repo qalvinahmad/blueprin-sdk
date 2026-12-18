@@ -24,6 +24,7 @@ interface ValidationRule {
 
 interface ValidationResult {
   success: boolean;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the validated input, returned as-is; `any` is part of the 1.x API
   data: any;
   error?: { issues: { message: string }[] };
 }

@@ -1,9 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { BlueprinSDK, definePlugin } from '../lib/src/index.ts';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { BlueprinSDK } from '../lib/src/index.ts';
 import { MarketplaceClient } from '../lib/src/marketplace/index.ts';
 import { RabClient } from '../lib/src/rab/index.ts';
-import { ReportClient } from '../lib/src/report/index.ts';
-import { ConnectorRegistry, BaseConnector, AccountingConnector, MessagingConnector, BankConnector, SupplierConnector } from '../lib/src/connector/index.ts';
+import { BaseConnector, AccountingConnector, MessagingConnector, BankConnector, SupplierConnector } from '../lib/src/connector/index.ts';
 import { CONNECTOR_STATUS } from '../lib/src/core/constants.ts';
 import { MaterialClient } from '../lib/src/material/index.ts';
 import { ProjectClient } from '../lib/src/project/index.ts';
@@ -131,6 +130,7 @@ describe('MarketplaceClient extended', () => {
       delivery_address: 'Jl. Test',
       notes: 'Urgent',
     });
+    expect(beforeEmitted).toBe(true);
     expect(order.buyer_phone).toBe('08123');
     expect(order.rfq_id).toBe('rfq-1');
     expect(order.shipping_cost).toBe(50000);
@@ -402,7 +402,7 @@ describe('BaseConnector extended', () => {
     // disconnect() has try/finally, so error is thrown but status is still reset
     try {
       await connector.disconnect();
-    } catch (e) {
+    } catch {
       // Expected to throw
     }
     expect(connector.status).toBe(CONNECTOR_STATUS.DISCONNECTED);

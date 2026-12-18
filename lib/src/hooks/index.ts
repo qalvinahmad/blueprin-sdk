@@ -2,8 +2,6 @@
  * Hooks Module - Pre-defined hook names for plugin developers
  */
 
-import { HOOK_NAMES } from '../core/constants.js';
-
 export { HOOK_NAMES } from '../core/constants.js';
 
 /**
@@ -40,6 +38,7 @@ export const HookPatterns = {
    * Log all events for debugging
    */
   logger: () => (data) => {
+    // eslint-disable-next-line no-console -- HookPatterns.logger is an opt-in console debug logger
     console.log('[Blueprin Hook]', data);
   },
 

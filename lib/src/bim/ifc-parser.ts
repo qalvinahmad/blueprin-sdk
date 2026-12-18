@@ -35,17 +35,6 @@ const SUPPORTED_IFC_TYPES: Record<string, BimElementType> = {
   IFCDISTRIBUTIONPORT: 'IfcDistributionPort',
 };
 
-/** Map IFC type to default unit */
-function defaultUnitForType(ifcType: string): string {
-  const volumeTypes = ['IFCWALL', 'IFCWALLSTANDARDCASE', 'IFCSLAB', 'IFCBEAM', 'IFCCOLUMN', 'IFCROOF', 'IFCFOOTING', 'IFCCOVERING', 'IFCBUILDINGELEMENTPROXY'];
-  const areaTypes = ['IFCDOOR', 'IFCWINDOW', 'IFCPLATE', 'IFCCURTAINWALL'];
-  const lengthTypes = ['IFCPIPE', 'IFCDUCT', 'IFCRAILING', 'IFCMEMBER', 'IFCFLOWSEGMENT'];
-
-  if (volumeTypes.includes(ifcType)) return 'm3';
-  if (areaTypes.includes(ifcType)) return 'm2';
-  if (lengthTypes.includes(ifcType)) return 'm';
-  return 'unit';
-}
 
 export interface IfcParseResult {
   elements: BimElement[];

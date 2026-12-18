@@ -19,7 +19,9 @@ import type {
   AnomalySummary,
   BenchmarkPriceEntry,
   CostAnomalyOptions,
+  RabAuditItem,
 } from './cost-anomaly-types.js';
+import type { EventsLike, HooksLike, LoggerLike, StorageLike } from '../core/deps.js';
 
 export {
   CostAnomalyDetector,
@@ -36,14 +38,41 @@ export type {
   AnomalySummary,
   BenchmarkPriceEntry,
   CostAnomalyOptions,
+  RabAuditItem,
 };
 
+/** An AHS (unit price analysis) component, in English or Indonesian field names. */
+interface AhsComponentInput {
+  ahs_item_id?: string;
+  name?: string;
+  nama?: string;
+  type?: string;
+  jenis?: string;
+  unit?: string;
+  satuan?: string;
+  coefficient?: number;
+  koefisien?: number;
+  unit_price?: number;
+  hargaSatuan?: number;
+}
+
+interface ExpandedComponent {
+  rab_item_id: string;
+  name?: string;
+  type?: string;
+  unit?: string;
+  coefficient?: number;
+  unit_price?: number;
+  quantity: number;
+  subtotal: number;
+}
+
 export class RabClient {
-  private _storage: any;
-  private _hooks: any;
-  private _events: any;
-  private _logger: any;
-  private _formulaEngine: any;
+  private _storage: StorageLike;
+  private _hooks: HooksLike;
+  private _events: EventsLike;
+  private _logger: LoggerLike;
+  private _formulaEngine: FormulaEngine;
   private _anomalyDetector: CostAnomalyDetector;
 
   constructor({ storage, hooks, events, logger }) {
@@ -101,9 +130,9 @@ export class RabClient {
     };
 
     const items = (await this._storage.get(`rab:${projectId}`)) || [];
-    (items as any).push(item);
+    items.push(item);
     await this._storage.set(`rab:${projectId}`, items);
-    (this._events.emit as any)('blueprin:rab:item:added', { projectId, item });
+    this._events.emit('blueprin:rab:item:added', { projectId, item });
 
     return item;
   }
@@ -115,7 +144,7 @@ export class RabClient {
 
     items[idx] = { ...items[idx], ...patch };
     await this._storage.set(`rab:${projectId}`, items);
-    (this._events.emit as any)('blueprin:rab:item:updated', { projectId, item: items[idx] });
+    this._events.emit('blueprin:rab:item:updated', { projectId, item: items[idx] });
 
     return items[idx];
   }
@@ -124,14 +153,14 @@ export class RabClient {
     const items = (await this._storage.get(`rab:${projectId}`)) || [];
     const filtered = items.filter((i) => i.id !== itemId);
     await this._storage.set(`rab:${projectId}`, filtered);
-    (this._events.emit as any)('blueprin:rab:item:removed', { projectId, itemId });
+    this._events.emit('blueprin:rab:item:removed', { projectId, itemId });
   }
 
   async calculate(projectId) {
     const ctx = await this._hooks.executeBefore('blueprin:before:rab:calculate', { projectId });
 
     const items = await this.listItems(ctx.projectId);
-    const calculatedItems: any[] = [];
+    const calculatedItems: Array<Record<string, unknown> & { subtotal: number }> = [];
     let baseTotal = 0;
 
     // 1. Process Items
@@ -181,19 +210,22 @@ export class RabClient {
     };
 
     await this._hooks.executeAfter('blueprin:after:rab:calculate', { result });
-    (this._events.emit as any)('blueprin:rab:calculated', result);
+    this._events.emit('blueprin:rab:calculated', result);
 
     return result;
   }
 
-  async expand(projectId, ahsComponents = []) {
-    const ctx = await this._hooks.executeBefore('blueprin:before:rab:expand', { projectId, ahsComponents });
+  async expand(projectId, ahsComponents: object[] = []) {
+    const ctx = await this._hooks.executeBefore('blueprin:before:rab:expand', {
+      projectId,
+      ahsComponents: ahsComponents as AhsComponentInput[],
+    });
 
     const items = await this.listItems(ctx.projectId);
 
-    const materials: any[] = [];
-    const labor: any[] = [];
-    const equipment: any[] = [];
+    const materials: ExpandedComponent[] = [];
+    const labor: ExpandedComponent[] = [];
+    const equipment: ExpandedComponent[] = [];
 
     for (const item of items) {
       const components = ctx.ahsComponents.filter((c) => c.ahs_item_id === item.ahs_item_id);
@@ -208,7 +240,7 @@ export class RabClient {
           unit: comp.unit || comp.satuan,
           coefficient: comp.coefficient || comp.koefisien,
           unit_price: comp.unit_price || comp.hargaSatuan,
-          quantity: (comp.coefficient || comp.koefisien) * item.volume,
+          quantity: Number(comp.coefficient || comp.koefisien) * item.volume,
           subtotal /* as any */,
         };
 
@@ -231,7 +263,7 @@ export class RabClient {
     };
 
     await this._hooks.executeAfter('blueprin:after:rab:expand', { result });
-    (this._events.emit as any)('blueprin:rab:expanded', result);
+    this._events.emit('blueprin:rab:expanded', result);
 
     return result;
   }
@@ -247,7 +279,7 @@ export class RabClient {
     const findings = detectCostAnomalies(items, options);
     const summary = summarizeAnomalies(findings, items.length);
 
-    (this._events.emit as any)('blueprin:rab:audited', {
+    this._events.emit('blueprin:rab:audited', {
       projectId,
       findings,
       summary,
@@ -261,7 +293,7 @@ export class RabClient {
    * Direct anomaly audit helper for in-memory RAB / BOQ item lists.
    */
   detectAnomalies(
-    items: any[],
+    items: readonly object[],
     options: CostAnomalyOptions = {}
   ): { findings: AnomalyFinding[]; summary: AnomalySummary } {
     const findings = detectCostAnomalies(items, options);

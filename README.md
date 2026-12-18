@@ -117,7 +117,8 @@ const sdk = new BlueprinSDK({
 await sdk.init();
 
 console.log(sdk.getInfo());
-// { version: '1.0.1', plugins: 0, hooks: 0, events: 0, initialized: true }
+// { version: '1.0.1', plugins: 0, hooks: 0, events: 4, initialized: true }
+// `events` is the listener count: the SDK registers 4 internal plugin-lifecycle listeners.
 ```
 
 ## Create Your First Plugin

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { IKKClient } from '../lib/src/ikk/ikk-client.ts';
+import type { BlueprinSDK } from '../lib/src/core/sdk.ts';
+import type { IKKRegion } from '../lib/src/types/index.ts';
 import { INDONESIA_PROVINCES } from '../lib/src/types/index.ts';
 
 // Mock fetch for API calls
@@ -12,7 +14,8 @@ describe('IKKClient', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Create a minimal SDK mock
-    const mockSdk = {} as any;
+    // IKKClient does not call into the SDK in these tests
+    const mockSdk = {} as BlueprinSDK;
     client = new IKKClient(mockSdk, { baseUrl: 'http://localhost:3000' });
   });
 
@@ -70,7 +73,7 @@ describe('IKKClient', () => {
     });
 
     it('returns empty array for non-existent region', () => {
-      const result = client.getProvincesByRegion('NonExistent' as any);
+      const result = client.getProvincesByRegion('NonExistent' as IKKRegion);
       expect(result).toHaveLength(0);
     });
   });
@@ -281,13 +284,13 @@ describe('IKKClient', () => {
 
   describe('constructor options', () => {
     it('uses default options when none provided', () => {
-      const mockSdk = {} as any;
+      const mockSdk = {} as BlueprinSDK;
       const defaultClient = new IKKClient(mockSdk);
       expect(defaultClient).toBeDefined();
     });
 
     it('accepts custom base URL', () => {
-      const mockSdk = {} as any;
+      const mockSdk = {} as BlueprinSDK;
       const customClient = new IKKClient(mockSdk, {
         baseUrl: 'https://custom.api.com',
       });

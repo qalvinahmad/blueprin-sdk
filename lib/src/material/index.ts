@@ -13,6 +13,7 @@
  */
 
 import { generateId } from '../utils/index.js';
+import type { EventsLike, HooksLike, StorageLike, SupabaseClientLike } from '../core/deps.js';
 
 /**
  * Unified Material interface — covers both project and marketplace contexts.
@@ -57,10 +58,37 @@ export interface Material {
 }
 
 /**
+ * Fields read from material create/update input. English names are primary;
+ * Indonesian (DB column) names are accepted for backward compatibility.
+ * Public methods accept any object and ignore unknown keys.
+ */
+interface MaterialInput extends Partial<Omit<Material, 'price' | 'harga' | 'stock' | 'stok'>> {
+  price?: number | string;
+  unit_price?: number | string;
+  harga?: number | string;
+  stock?: number | string;
+  stok?: number | string;
+}
+
+/** Filters accepted by {@link MaterialClient.list} and {@link MaterialClient.listMarketplaceProducts}. */
+interface MaterialFilters {
+  category?: string;
+  search?: string;
+  partnerId?: string;
+  active?: boolean;
+  aktif?: boolean;
+}
+
+/** A row of the Supabase `materials` table (Indonesian column names). */
+interface MaterialRow extends Partial<Material> {
+  unit_price?: number;
+}
+
+/**
  * Map SDK-style input fields to normalized output.
  * English names are primary; Indonesian names are accepted for backward compatibility.
  */
-function normalizeInput(input: any): any {
+function normalizeInput(input: MaterialInput) {
   return {
     name: input.name || input.nama || '',
     category: (input.category || input.kategori || 'BAHAN').toUpperCase(),
@@ -80,8 +108,8 @@ function normalizeInput(input: any): any {
  * Normalize a DB row to the unified Material interface.
  * DB columns are in Indonesian; English aliases are added for convenience.
  */
-function normalizeRow(row: any): Material {
-  if (!row) return row;
+function normalizeRow(row: MaterialRow | null): Material {
+  if (!row) return row as unknown as Material;
   return {
     ...row,
     // English aliases from DB columns
@@ -93,16 +121,16 @@ function normalizeRow(row: any): Material {
     image_url: row.gambar_url || row.image_url,
     stock: row.stok ?? row.stock,
     active: row.aktif ?? row.active,
-  };
+  } as Material;
 }
 
 export class MaterialClient {
-  private _storage: any;
-  private _hooks: any;
-  private _events: any;
-  private _supabase: any;
+  private _storage: StorageLike;
+  private _hooks: HooksLike;
+  private _events: EventsLike;
+  private _supabase: SupabaseClientLike;
 
-  constructor({ storage, hooks, events, supabaseClient }: { storage: any; hooks: any; events: any; supabaseClient?: any }) {
+  constructor({ storage, hooks, events, supabaseClient }: { storage: StorageLike; hooks: HooksLike; events: EventsLike; supabaseClient?: SupabaseClientLike }) {
     this._storage = storage;
     this._hooks = hooks;
     this._events = events;
@@ -113,7 +141,8 @@ export class MaterialClient {
   //  PROJECT MATERIALS (localStorage-based)
   // ──────────────────────────────────────────────
 
-  async list(projectId: string, filters: any = {}) {
+  async list(projectId: string, filterOptions: object = {}) {
+    const filters = filterOptions as MaterialFilters;
     const all = (await this._storage.get(`materials:${projectId}`)) || [];
     return all.filter((m) => {
       if (filters.category && m.category !== filters.category && m.kategori !== filters.category) return false;
@@ -125,8 +154,11 @@ export class MaterialClient {
     });
   }
 
-  async create(projectId: string, input: any) {
-    const ctx = await this._hooks.executeBefore('blueprin:before:material:create', { projectId, input });
+  async create(projectId: string, input: object) {
+    const ctx = await this._hooks.executeBefore('blueprin:before:material:create', {
+      projectId,
+      input: input as MaterialInput,
+    });
 
     const material = {
       id: generateId(),
@@ -150,7 +182,7 @@ export class MaterialClient {
     return material;
   }
 
-  async update(projectId: string, materialId: string, patch: any) {
+  async update(projectId: string, materialId: string, patch: object) {
     const ctx = await this._hooks.executeBefore('blueprin:before:material:update', { projectId, materialId, patch });
 
     const materials = (await this._storage.get(`materials:${projectId}`)) || [];
@@ -191,7 +223,8 @@ export class MaterialClient {
   /**
    * List marketplace products, optionally filtered by partner_id, category, or search.
    */
-  async listMarketplaceProducts(filters: any = {}) {
+  async listMarketplaceProducts(filterOptions: object = {}) {
+    const filters = filterOptions as MaterialFilters;
     if (!this._supabase) throw new Error('Supabase client required for marketplace products');
 
     let query = this._supabase.from('materials').select('*');
@@ -224,10 +257,10 @@ export class MaterialClient {
   /**
    * Create a marketplace product (seller catalog).
    */
-  async createMarketplaceProduct(partnerId: string, input: any) {
+  async createMarketplaceProduct(partnerId: string, input: object) {
     if (!this._supabase) throw new Error('Supabase client required for marketplace products');
 
-    const normalized = normalizeInput(input);
+    const normalized = normalizeInput(input as MaterialInput);
     const payload = {
       partner_id: partnerId,
       nama: normalized.name,
@@ -255,11 +288,12 @@ export class MaterialClient {
   /**
    * Update a marketplace product.
    */
-  async updateMarketplaceProduct(partnerId: string, materialId: string, patch: any) {
+  async updateMarketplaceProduct(partnerId: string, materialId: string, patchInput: object) {
+    const patch = patchInput as MaterialInput & Record<string, unknown>;
     if (!this._supabase) throw new Error('Supabase client required for marketplace products');
 
     const allowed = ['nama', 'kategori', 'satuan', 'harga', 'deskripsi', 'gambar_url', 'stok', 'aktif'];
-    const payload: any = {};
+    const payload: Record<string, unknown> = {};
     for (const key of allowed) {
       if (patch[key] !== undefined) payload[key] = patch[key];
       // Also accept English aliases
@@ -274,7 +308,7 @@ export class MaterialClient {
     }
 
     // Normalize kategori to uppercase
-    if (payload.kategori) payload.kategori = payload.kategori.toUpperCase();
+    if (payload.kategori) payload.kategori = (payload.kategori as string).toUpperCase();
     // Clamp numeric fields
     if (payload.harga !== undefined) payload.harga = Math.max(0, Number(payload.harga));
     if (payload.stok !== undefined) payload.stok = Math.max(0, Number(payload.stok));

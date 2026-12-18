@@ -45,7 +45,7 @@ describe('TelemetryManager', () => {
     tm.clear();
     expect(tm.handlerCount()).toBe(0);
 
-    expect(() => tm.addHandler(null as any)).toThrow('Telemetry handler must be a function');
+    expect(() => tm.addHandler(null as unknown as () => void)).toThrow('Telemetry handler must be a function');
   });
 
   it('ignores tracking when disabled or invalid eventName', async () => {
@@ -57,7 +57,7 @@ describe('TelemetryManager', () => {
     const res2 = await tm.track('');
     expect(res2).toBeNull();
 
-    const res3 = await tm.track(null as any);
+    const res3 = await tm.track(null as unknown as string);
     expect(res3).toBeNull();
   });
 

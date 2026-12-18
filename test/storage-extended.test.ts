@@ -106,9 +106,7 @@ describe('StorageAdapter extended paths', () => {
   });
 
   it('should handle get with invalid JSON in localStorage', async () => {
-    // Directly write invalid JSON
-    const rawKey = adapter._key('bad-json');
-    // Can't easily write to localStorage in Node, but the code handles errors
+    // localStorage is unavailable in Node; get() must still resolve to a falsy value
     const result = await adapter.get('bad-json');
     expect(result).toBeFalsy();
   });

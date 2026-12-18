@@ -3,18 +3,49 @@
  */
 
 import { PLUGIN_LIFECYCLE, STORAGE_KEYS } from './constants.js';
+import type { BlueprinSDK } from './sdk.js';
+import type { EventBus } from './event-bus.js';
+import type { HookRegistry } from './hook-registry.js';
+import type { StorageAdapter } from './storage-adapter.js';
+import type { Logger } from './logger.js';
+import type { ConfigManager } from './config-manager.js';
+import type { TelemetryManager } from '../telemetry/telemetry-manager.js';
+
+/*
+ * Plugin manifests, plugin instances and UI contributions are supplied by
+ * third-party plugin code and are exposed through `get()`, `list()`,
+ * `activate()` and `getUi*()` as `any` in the 1.x API. Narrowing them would be
+ * a breaking change for TypeScript consumers, so they stay `any` on purpose.
+ */
+/* eslint-disable @typescript-eslint/no-explicit-any -- see comment above */
+type PluginManifestInput = any;
+type PluginInstance = any;
+type UiContribution = any;
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+interface PluginRecord {
+  manifest: PluginManifestInput;
+  status: string;
+  instance: PluginInstance;
+}
+
+interface UiPageEntry {
+  pluginId: string;
+  component: UiContribution;
+  [key: string]: UiContribution;
+}
 
 export class PluginManager {
-  private _sdk: any;
-  private _eventBus: any;
-  private _hookRegistry: any;
-  private _storage: any;
-  private _logger: any;
-  private _config: any;
-  private _telemetry: any;
-  private _plugins: any;
-  private _uiSlots: any;
-  private _uiPages: any;
+  private _sdk: BlueprinSDK;
+  private _eventBus: EventBus;
+  private _hookRegistry: HookRegistry;
+  private _storage: StorageAdapter;
+  private _logger: Logger;
+  private _config: ConfigManager;
+  private _telemetry: TelemetryManager | undefined;
+  private _plugins: Map<string, PluginRecord>;
+  private _uiSlots: Map<string, Array<{ pluginId: string; component: UiContribution }>>;
+  private _uiPages: Map<string, UiPageEntry>;
   constructor({ sdk, eventBus, hookRegistry, storage, logger, config, telemetry }) {
     this._sdk = sdk;
     this._eventBus = eventBus;
@@ -200,12 +231,13 @@ export class PluginManager {
     return finalPayload;
   }
 
-  get(pluginId) {
+  // Returns the raw record or `undefined`; typed `any` as part of the 1.x contract.
+  get(pluginId): PluginInstance {
     return this._plugins.get(pluginId);
   }
 
   list() {
-    return Array.from(this._plugins.entries()).map(([id, plugin]: any) => ({
+    return Array.from(this._plugins.entries()).map(([id, plugin]) => ({
       id,
       ...plugin.manifest,
       status: plugin.status,
@@ -226,11 +258,8 @@ export class PluginManager {
     return active;
   }
 
-  getUiComponents(type = 'all') {
-    const sortedSlots: any[] = [];
-    const sortedPages: any[] = [];
-    const connectors: any[] = [];
-    const components: any = {
+  getUiComponents(type = 'all'): UiContribution {
+    const components: Record<'menus' | 'panels' | 'widgets', UiContribution[]> = {
       menus: [],
       panels: [],
       widgets: [],
@@ -255,7 +284,7 @@ export class PluginManager {
   }
 
   getUiPages() {
-    return Array.from(this._uiPages.entries()).map(([route, config]: any) => ({
+    return Array.from(this._uiPages.entries()).map(([route, config]) => ({
       route,
       ...config
     }));
@@ -318,10 +347,10 @@ export class PluginManager {
         if (!this._uiSlots.has(slotName)) {
           this._uiSlots.set(slotName, []);
         }
-        this._uiSlots.get(slotName).push({ pluginId, component });
+        this._uiSlots.get(slotName)!.push({ pluginId, component });
         this._logger.info(`Plugin "${pluginId}" registered component to slot "${slotName}"`);
       },
-      addPage: (route, component, options: any = {}) => {
+      addPage: (route, component, options: Record<string, UiContribution> = {}) => {
         if (!permissions.includes('ui:inject')) throw new Error('Permission denied: "ui:inject" required');
         
         this._uiPages.set(route, { pluginId, component, ...options });
@@ -343,9 +372,9 @@ export class PluginManager {
   }
 
   async _persistPlugins() {
-    const data: Record<string, any> = {};
+    const data: Record<string, Record<string, unknown>> = {};
     for (const [id, plugin] of this._plugins) {
-      const serializable: Record<string, any> = {};
+      const serializable: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(plugin.manifest)) {
         if (typeof value !== 'function') {
           serializable[key] = value;

@@ -4,7 +4,7 @@ import { MarketplaceClient } from '../lib/src/marketplace/index.ts';
 describe('MarketplaceClient with Supabase filters', () => {
   it('listPartners, listSuppliers, listTukang and getPartner with supabase', async () => {
     const mockPartner = { id: 'p1', name: 'Mitra 10', type: 'supplier', city: 'Jakarta', active: true, verified: true };
-    const mockQuery: any = {
+    const mockQuery = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
       ilike: vi.fn().mockReturnThis(),

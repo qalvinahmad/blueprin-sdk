@@ -2,8 +2,8 @@ import type { ApiPlan, ApiUsageStats, ApiResponse } from './types.js';
 
 export class PlansClient {
   constructor(
-    private requestFn: <T>(endpoint: string, params?: Record<string, any>) => Promise<ApiResponse<T>>,
-    private publicRequestFn: <T>(endpoint: string, params?: Record<string, any>) => Promise<ApiResponse<T>>
+    private requestFn: <T>(endpoint: string, params?: object) => Promise<ApiResponse<T>>,
+    private publicRequestFn: <T>(endpoint: string, params?: object) => Promise<ApiResponse<T>>
   ) {}
 
   /**

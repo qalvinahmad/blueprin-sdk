@@ -6,7 +6,6 @@
  * live mute state synchronization, and participant mesh management.
  */
 
-import { generateId } from '../../utils/index.js';
 import type {
   CallState,
   CallParticipant,
@@ -19,15 +18,44 @@ import type {
 } from './types.js';
 import { DEFAULT_STUN_SERVERS } from './types.js';
 
+import type { EventsLike, StorageLike } from '../../core/deps.js';
+
+/** Subset of `MediaStreamTrack` used by the client. */
+interface MediaTrackLike {
+  enabled: boolean;
+  stop?: () => void;
+}
+
+/** Subset of `MediaStream` used by the client (also satisfied by the test mock). */
+interface MediaStreamLike {
+  getAudioTracks?: () => MediaTrackLike[];
+  getTracks?: () => MediaTrackLike[];
+}
+
+interface SessionDescriptionLike {
+  type?: RTCSdpType;
+  sdp?: string;
+}
+
+/** Subset of `RTCPeerConnection` used by the client (also satisfied by the test mock). */
+interface PeerConnectionLike {
+  createOffer?(): Promise<SessionDescriptionLike>;
+  createAnswer?(): Promise<SessionDescriptionLike>;
+  setLocalDescription?(description: SessionDescriptionLike): Promise<void>;
+  setRemoteDescription?(description: SessionDescriptionLike): Promise<void>;
+  addIceCandidate?(candidate: RTCIceCandidateInit): Promise<void>;
+  close?(): void;
+}
+
 export interface VoiceCallClientConfig {
-  events: any;
-  storage?: any;
+  events: EventsLike;
+  storage?: StorageLike;
   defaultIceServers?: IceServerConfig[];
 }
 
 export class VoiceCallClient {
-  private _events: any;
-  private _storage: any;
+  private _events: EventsLike;
+  private _storage: StorageLike | undefined;
   private _callState: CallState = 'idle';
   private _isMuted: boolean = false;
   private _currentRoomId: string | null = null;
@@ -35,8 +63,8 @@ export class VoiceCallClient {
   private _currentUserName: string = 'User';
   private _currentUserAvatar: string = '';
   private _participants: Map<string, CallParticipant> = new Map();
-  private _peerConnections: Map<string, any> = new Map();
-  private _localStream: any = null;
+  private _peerConnections: Map<string, PeerConnectionLike> = new Map();
+  private _localStream: MediaStreamLike | null = null;
   private _iceServers: IceServerConfig[];
   private _allowMock = false;
   private _reconnectOnIceFailure = true;
@@ -134,10 +162,10 @@ export class VoiceCallClient {
         payload: { offer },
         timestamp: new Date().toISOString(),
       });
-    } catch (err: any) {
+    } catch (err) {
       this._setCallState('idle');
       this._events.emit('blueprin:voice:error', { error: err });
-      this._listeners.onError?.(err);
+      this._listeners.onError?.(err as Error);
       throw err;
     }
   }
@@ -193,10 +221,10 @@ export class VoiceCallClient {
       });
 
       this._setCallState('connected');
-    } catch (err: any) {
+    } catch (err) {
       this._setCallState('idle');
       this._events.emit('blueprin:voice:error', { error: err });
-      this._listeners.onError?.(err);
+      this._listeners.onError?.(err as Error);
       throw err;
     }
   }
@@ -239,7 +267,7 @@ export class VoiceCallClient {
     this._isMuted = muted;
 
     if (this._localStream && typeof this._localStream.getAudioTracks === 'function') {
-      this._localStream.getAudioTracks().forEach((track: any) => {
+      this._localStream.getAudioTracks().forEach((track) => {
         track.enabled = !muted;
       });
     }
@@ -373,10 +401,10 @@ export class VoiceCallClient {
     this._listeners.onParticipantsChange?.(list);
   }
 
-  private async _acquireMicrophone(constraints?: boolean | Record<string, any>): Promise<any> {
+  private async _acquireMicrophone(constraints?: boolean | object): Promise<MediaStreamLike> {
     if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
       return navigator.mediaDevices.getUserMedia({
-        audio: constraints ?? true,
+        audio: (constraints ?? true) as boolean | MediaTrackConstraints,
         video: false,
       });
     }
@@ -395,7 +423,7 @@ export class VoiceCallClient {
       if (typeof pc.setLocalDescription === 'function') {
         await pc.setLocalDescription(offer);
       }
-      return offer;
+      return offer as RTCSessionDescriptionInit;
     }
 
     return {
@@ -411,7 +439,7 @@ export class VoiceCallClient {
       if (typeof pc.setLocalDescription === 'function') {
         await pc.setLocalDescription(answer);
       }
-      return answer;
+      return answer as RTCSessionDescriptionInit;
     }
 
     return {
@@ -420,9 +448,10 @@ export class VoiceCallClient {
     };
   }
 
-  private _getOrCreatePeerConnection(peerId: string): any {
-    if (this._peerConnections.has(peerId)) {
-      return this._peerConnections.get(peerId);
+  private _getOrCreatePeerConnection(peerId: string): PeerConnectionLike {
+    const existing = this._peerConnections.get(peerId);
+    if (existing) {
+      return existing;
     }
 
     if (typeof RTCPeerConnection !== 'undefined') {
@@ -430,7 +459,7 @@ export class VoiceCallClient {
         iceServers: this._iceServers,
       });
 
-      pc.onicecandidate = ({ candidate }: any) => {
+      pc.onicecandidate = ({ candidate }) => {
         if (candidate && this._currentRoomId) {
           this._sendSignalingMessage({
             type: 'ice_candidate',
@@ -442,7 +471,7 @@ export class VoiceCallClient {
         }
       };
 
-      pc.ontrack = ({ streams }: any) => {
+      pc.ontrack = ({ streams }) => {
         if (streams && streams[0]) {
           this._listeners.onRemoteStream?.(streams[0], peerId);
         }
@@ -464,7 +493,7 @@ export class VoiceCallClient {
     }
 
     // Lightweight mock for non-browser / test runs
-    const mockPC = {
+    const mockPC: PeerConnectionLike = {
       createOffer: async () => ({ type: 'offer', sdp: 'mock_sdp_offer' }),
       createAnswer: async () => ({ type: 'answer', sdp: 'mock_sdp_answer' }),
       setLocalDescription: async () => {},
@@ -486,7 +515,7 @@ export class VoiceCallClient {
 
   private _cleanup(): void {
     if (this._localStream && typeof this._localStream.getTracks === 'function') {
-      this._localStream.getTracks().forEach((track: any) => track.stop?.());
+      this._localStream.getTracks().forEach((track) => track.stop?.());
     }
     this._localStream = null;
 

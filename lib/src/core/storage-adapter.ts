@@ -2,13 +2,23 @@
  * Storage Adapter - localStorage + Supabase hybrid storage with SSR safety
  */
 
+import type { SupabaseClientLike } from './deps.js';
+
 function isBrowser() {
   return typeof window !== 'undefined' && typeof localStorage !== 'undefined';
 }
 
+/** Options accepted by {@link StorageAdapter.set} and {@link StorageAdapter.remove}. */
+export interface StorageWriteOptions {
+  /** Mirror the write to Supabase (requires a Supabase client). */
+  sync?: boolean;
+  /** Supabase table used for syncing. Defaults to `plugin_storage_sync`. */
+  table?: string;
+}
+
 interface StorageAdapterOptions {
   prefix?: string;
-  supabaseClient?: any;
+  supabaseClient?: SupabaseClientLike;
   supabaseUrl?: string;
   supabaseKey?: string;
   adapter?: StorageAdapterDriver;
@@ -34,10 +44,11 @@ export class StorageError extends Error {
 }
 
 export class StorageAdapter {
-  private _prefix: any;
-  private _supabase: any;
-  private _cache: any;
-  private _initialized: any;
+  private _prefix: string;
+  private _supabase: SupabaseClientLike;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- stored values are arbitrary JSON; get() returns them as `any` in the 1.x API
+  private _cache: Map<string, any>;
+  private _initialized: boolean;
   private _logger: StorageAdapterOptions['logger'];
   private _onError?: StorageAdapterOptions['onError'];
   private _useIndexedDB: boolean;
@@ -98,7 +109,7 @@ export class StorageAdapter {
     return null;
   }
 
-  async set(key, value, options: any = {}) {
+  async set(key, value, options: StorageWriteOptions = {}) {
     const sync = options.sync || false;
     this._cache.set(key, value);
 
@@ -120,12 +131,13 @@ export class StorageAdapter {
       const table = options.table || 'plugin_storage_sync';
       // Fire-and-forget sync to avoid blocking the main thread UI
       this.syncToSupabase(table, this._key(key), { value }).catch(err => {
+        // eslint-disable-next-line no-console -- documented fallback when no logger is wired; covered by tests
         console.error(`[StorageAdapter] Auto-sync failed for key ${key}:`, err);
       });
     }
   }
 
-  async remove(key, options: any = {}) {
+  async remove(key, options: StorageWriteOptions = {}) {
     const sync = options.sync || false;
     this._cache.delete(key);
 
@@ -258,7 +270,7 @@ export class StorageAdapter {
     return this._dbPromise!;
   }
 
-  private async _idbGet(key: string): Promise<any> {
+  private async _idbGet(key: string): Promise<unknown> {
     try {
       const db = await this._openDB();
       return await new Promise((resolve, reject) => {
@@ -272,7 +284,7 @@ export class StorageAdapter {
     }
   }
 
-  private async _idbSet(key: string, value: any): Promise<void> {
+  private async _idbSet(key: string, value: unknown): Promise<void> {
     try {
       const db = await this._openDB();
       await new Promise<void>((resolve, reject) => {
@@ -290,8 +302,8 @@ export class StorageAdapter {
 
     return {
       get: async (key) => this.get(`${scopedPrefix}:${key}`),
-      set: async (key, value, options: any = {}) => this.set(`${scopedPrefix}:${key}`, value, options),
-      remove: async (key, options: any = {}) => this.remove(`${scopedPrefix}:${key}`, options),
+      set: async (key, value, options: StorageWriteOptions = {}) => this.set(`${scopedPrefix}:${key}`, value, options),
+      remove: async (key, options: StorageWriteOptions = {}) => this.remove(`${scopedPrefix}:${key}`, options),
       has: async (key) => this.has(`${scopedPrefix}:${key}`),
     };
   }
@@ -306,6 +318,7 @@ export class StorageAdapter {
 
       if (error) throw error;
     } catch (error) {
+      // eslint-disable-next-line no-console -- documented fallback when no logger is wired; covered by tests
       console.error('Supabase sync error:', error);
     }
   }

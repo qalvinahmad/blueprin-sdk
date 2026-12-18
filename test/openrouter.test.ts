@@ -35,7 +35,7 @@ describe('OpenRouterClient', () => {
     const result = await client.getCredits();
 
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
-    const calledUrl = (globalThis.fetch as any).mock.calls[0][0];
+    const [calledUrl] = vi.mocked(globalThis.fetch).mock.calls[0];
     expect(calledUrl).toContain('/credits');
     expect(result.totalCredits).toBe(100.5);
     expect(result.totalUsage).toBe(25.75);
@@ -339,7 +339,7 @@ describe('OpenRouterClient', () => {
     });
     await client.getCredits();
 
-    const calledOpts = (globalThis.fetch as any).mock.calls[0][1];
+    const [, calledOpts] = vi.mocked(globalThis.fetch).mock.calls[0] as [string, { headers: Record<string, string> }];
     expect(calledOpts.headers['X-Title']).toBe('MyApp');
     expect(calledOpts.headers['HTTP-Referer']).toBe('https://myapp.com');
   });

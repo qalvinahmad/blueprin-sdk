@@ -8,21 +8,20 @@
 
 import type {
   UserPreferences,
-  TablePreferences,
   TableNumberSeparator,
-  LanguagePreference,
 } from './types.js';
 import { DEFAULT_USER_PREFERENCES, DATE_TIME_LOCALE_MAP } from './types.js';
+import type { EventsLike, StorageLike } from '../core/deps.js';
 
 export interface PreferencesManagerConfig {
-  storage?: any;
-  events?: any;
+  storage?: Partial<StorageLike>;
+  events?: Partial<EventsLike>;
   initialPreferences?: Partial<UserPreferences>;
 }
 
 export class PreferencesManager {
-  private _storage?: any;
-  private _events?: any;
+  private _storage?: Partial<StorageLike>;
+  private _events?: Partial<EventsLike>;
   private _preferences: UserPreferences;
 
   constructor({ storage, events, initialPreferences }: PreferencesManagerConfig = {}) {
@@ -256,25 +255,28 @@ export class PreferencesManager {
     return this.updatePreferences(DEFAULT_USER_PREFERENCES);
   }
 
-  private _deepMerge(target: any, source: any): any {
-    const output = { ...target };
-    if (this._isObject(target) && this._isObject(source)) {
-      Object.keys(source).forEach((key) => {
-        if (this._isObject(source[key])) {
-          if (!(key in target)) {
-            output[key] = source[key];
+  private _deepMerge<T extends object>(target: T, source: object): T {
+    const base = target as Record<string, unknown>;
+    const patch = source as Record<string, unknown>;
+    const output: Record<string, unknown> = { ...base };
+    if (this._isObject(base) && this._isObject(patch)) {
+      Object.keys(patch).forEach((key) => {
+        const value = patch[key];
+        if (this._isObject(value)) {
+          if (!(key in base)) {
+            output[key] = value;
           } else {
-            output[key] = this._deepMerge(target[key], source[key]);
+            output[key] = this._deepMerge(base[key] as object, value);
           }
-        } else if (source[key] !== undefined) {
-          output[key] = source[key];
+        } else if (value !== undefined) {
+          output[key] = value;
         }
       });
     }
-    return output;
+    return output as T;
   }
 
-  private _isObject(item: any): boolean {
-    return item && typeof item === 'object' && !Array.isArray(item);
+  private _isObject(item: unknown): item is Record<string, unknown> {
+    return !!item && typeof item === 'object' && !Array.isArray(item);
   }
 }

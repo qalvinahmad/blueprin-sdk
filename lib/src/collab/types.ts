@@ -236,6 +236,7 @@ export interface CollabRoom {
   updatedAt: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- payload defaults to `any` in the 1.x API
 export interface CollabMessage<T = any> {
   roomId: string;
   senderId: string;
@@ -251,7 +252,9 @@ export interface CollabOperation {
   roomId: string;
   type: 'insert' | 'delete' | 'replace' | 'move';
   path: string; // JSON path to the target field (e.g. "items.0.name")
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- operation values are arbitrary JSON; `any` is part of the 1.x API
   value?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- operation values are arbitrary JSON; `any` is part of the 1.x API
   oldValue?: any;
   vectorClock: Record<string, number>;
   timestamp: string;
@@ -336,6 +339,7 @@ export interface CollabPresence {
   projectId: string;
   cursorPosition?: CollabCursorData;
   selectionState?: string[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- host-defined viewport data; `any` is part of the 1.x API
   viewport?: Record<string, any>;
   status: 'online' | 'idle' | 'offline';
   userAgent?: string;
@@ -382,6 +386,7 @@ export interface CollabDocumentSnapshot {
   projectId: string;
   documentType: string;
   version: number;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- arbitrary JSON state; `any` is part of the 1.x API
   state: Record<string, any>;
   checksum: string;
   createdBy: string;
@@ -391,6 +396,7 @@ export interface CollabDocumentSnapshot {
 export interface SaveDocumentSnapshotOptions {
   projectId: string;
   documentType: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- arbitrary JSON state; `any` is part of the 1.x API
   state: Record<string, any>;
   createdBy: string;
 }
@@ -403,8 +409,11 @@ export interface CollabChangeHistoryItem {
   action: string;
   resourceType: string;
   resourceId: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- snapshot of arbitrary JSON; `any` is part of the 1.x API
   beforeState?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- snapshot of arbitrary JSON; `any` is part of the 1.x API
   afterState?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- free-form metadata; `any` is part of the 1.x API
   metadata?: Record<string, any>;
   createdAt: string;
   profile?: {
@@ -474,6 +483,7 @@ export interface CollabTransportEvents {
 export interface CollabDocumentState {
   version: number;
   vectorClock: Record<string, number>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- document content is arbitrary JSON; `any` is part of the 1.x API
   data: Record<string, any>;
   checksum: string;
 }

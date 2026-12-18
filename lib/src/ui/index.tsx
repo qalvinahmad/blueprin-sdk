@@ -20,6 +20,104 @@ import React from 'react';
 const h = React.createElement;
 
 /**
+ * Component props are intentionally open: unknown extra props are accepted
+ * (and ignored, except by BlueprintButton which forwards them to `<button>`),
+ * and variant/size props accept any string so existing callers keep compiling.
+ */
+interface OpenProps {
+  [prop: string]: unknown;
+}
+
+/** Suggested values plus any other string (keeps editor autocomplete). */
+type LooseString<T extends string> = T | (string & Record<never, never>);
+
+export interface BlueprintButtonProps extends OpenProps {
+  variant?: LooseString<'primary' | 'secondary' | 'danger' | 'ghost'>;
+  size?: LooseString<'sm' | 'md' | 'lg'>;
+  disabled?: boolean;
+  loading?: boolean;
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
+  children?: React.ReactNode;
+  className?: string;
+}
+
+export interface BlueprintCardProps extends OpenProps {
+  variant?: LooseString<'default' | 'elevated' | 'outlined'>;
+  padding?: string;
+  children?: React.ReactNode;
+  className?: string;
+  onClick?: React.MouseEventHandler<HTMLDivElement>;
+}
+
+export interface BlueprintBadgeProps extends OpenProps {
+  variant?: LooseString<'default' | 'success' | 'warning' | 'error' | 'info'>;
+  size?: LooseString<'sm' | 'md'>;
+  children?: React.ReactNode;
+  className?: string;
+}
+
+export interface BlueprintInputProps extends OpenProps {
+  label?: React.ReactNode;
+  placeholder?: string;
+  type?: string;
+  value?: string | number;
+  error?: React.ReactNode;
+  required?: boolean;
+  disabled?: boolean;
+  onChange?: React.ChangeEventHandler<HTMLInputElement>;
+  className?: string;
+}
+
+export interface BlueprintSelectOption {
+  value: string | number;
+  label: React.ReactNode;
+}
+
+export interface BlueprintSelectProps extends OpenProps {
+  label?: React.ReactNode;
+  options?: BlueprintSelectOption[];
+  value?: string | number;
+  onChange?: React.ChangeEventHandler<HTMLSelectElement>;
+  className?: string;
+}
+
+export interface BlueprintTableColumn {
+  key: string;
+  label: React.ReactNode;
+  /** Custom cell renderer; receives the cell value and the whole row. */
+  render?(value: unknown, row: Record<string, unknown>): React.ReactNode;
+}
+
+export interface BlueprintTableProps extends OpenProps {
+  columns?: BlueprintTableColumn[];
+  /** Row objects; `row.id` is used as the React key when present. */
+  data?: object[];
+  emptyMessage?: React.ReactNode;
+  className?: string;
+}
+
+export interface BlueprintModalProps extends OpenProps {
+  open?: boolean;
+  title?: React.ReactNode;
+  onClose?: () => void;
+  children?: React.ReactNode;
+  className?: string;
+}
+
+export interface BlueprintToastProps extends OpenProps {
+  type?: LooseString<'success' | 'error' | 'warning' | 'info'>;
+  message?: React.ReactNode;
+  onClose?: () => void;
+  className?: string;
+}
+
+export interface BlueprintSkeletonProps extends OpenProps {
+  variant?: LooseString<'text' | 'title' | 'avatar' | 'card'>;
+  lines?: number;
+  className?: string;
+}
+
+/**
  * BlueprintButton - Primary action button
  */
 export function BlueprintButton({
@@ -31,7 +129,7 @@ export function BlueprintButton({
   children,
   className = '',
   ...rest
-}: any) {
+}: BlueprintButtonProps) {
   const baseStyles = 'inline-flex items-center justify-center font-semibold rounded-lg transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2';
 
   const variants = {
@@ -72,7 +170,7 @@ export function BlueprintCard({
   children,
   className = '',
   onClick,
-}: any) {
+}: BlueprintCardProps) {
   const variants = {
     default: 'bg-white border border-gray-200',
     elevated: 'bg-white shadow-md',
@@ -103,7 +201,7 @@ export function BlueprintBadge({
   size = 'sm',
   children,
   className = '',
-}: any) {
+}: BlueprintBadgeProps) {
   const variants = {
     default: 'bg-gray-100 text-gray-700',
     success: 'bg-green-100 text-green-700',
@@ -135,7 +233,7 @@ export function BlueprintInput({
   disabled = false,
   onChange,
   className = '',
-}: any) {
+}: BlueprintInputProps) {
   return h('div', { className: `space-y-1 ${className}` },
     label && h('label', { className: 'block text-sm font-medium text-gray-700' },
       label, required && ' *'
@@ -162,7 +260,7 @@ export function BlueprintSelect({
   value = '',
   onChange,
   className = '',
-}: any) {
+}: BlueprintSelectProps) {
   return h('div', { className: `space-y-1 ${className}` },
     label && h('label', { className: 'block text-sm font-medium text-gray-700' }, label),
     h('select', {
@@ -183,7 +281,7 @@ export function BlueprintTable({
   data = [],
   emptyMessage = 'Tidak ada data',
   className = '',
-}: any) {
+}: BlueprintTableProps) {
   if (data.length === 0) {
     return h('div', { className: 'text-center py-8 text-gray-500 text-sm' }, emptyMessage);
   }
@@ -198,11 +296,11 @@ export function BlueprintTable({
         )
       ),
       h('tbody', null,
-        data.map((row, i) =>
-          h('tr', { key: row.id || i, className: 'border-b border-gray-100 hover:bg-gray-50' },
-            columns.map((col: any) =>
+        (data as Array<Record<string, unknown>>).map((row, i) =>
+          h('tr', { key: (row.id as React.Key) || i, className: 'border-b border-gray-100 hover:bg-gray-50' },
+            columns.map((col) =>
               h('td', { key: col.key, className: 'py-3 px-4' },
-                col.render ? col.render(row[col.key], row) : row[col.key] || '-'
+                (col.render ? col.render(row[col.key], row) : row[col.key] || '-') as React.ReactNode
               )
             )
           )
@@ -221,7 +319,7 @@ export function BlueprintModal({
   onClose,
   children,
   className = '',
-}: any) {
+}: BlueprintModalProps) {
   if (!open) return null;
 
   return h('div', { className: 'fixed inset-0 z-50 flex items-center justify-center' },
@@ -244,7 +342,7 @@ export function BlueprintToast({
   message = '',
   onClose,
   className = '',
-}: any) {
+}: BlueprintToastProps) {
   const icons = { success: '\u2714', error: '\u2716', warning: '\u26A0', info: '\u2139' };
   const colors = {
     success: 'bg-green-50 border-green-200 text-green-800',
@@ -266,7 +364,7 @@ export function BlueprintToast({
 /**
  * BlueprintSkeleton - Loading skeleton
  */
-export function BlueprintSkeleton({ variant = 'text', lines = 1, className = '' }: any) {
+export function BlueprintSkeleton({ variant = 'text', lines = 1, className = '' }: BlueprintSkeletonProps) {
   const base = 'animate-pulse bg-gray-200 rounded';
 
   switch (variant) {

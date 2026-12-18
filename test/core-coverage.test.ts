@@ -45,7 +45,7 @@ describe('Core components full coverage', () => {
 
   it('ProjectClient getCurrent and setCurrent', async () => {
     const mockStorage = {
-      _data: {} as Record<string, any>,
+      _data: {} as Record<string, unknown>,
       get: vi.fn(async (k) => mockStorage._data[k] || null),
       set: vi.fn(async (k, v) => {
         mockStorage._data[k] = v;
@@ -77,7 +77,7 @@ describe('Core components full coverage', () => {
 
   it('Rab FormulaEngine error on invalid type', async () => {
     const engine = new RabFormulaEngine({ hooks: null, logger: null });
-    expect(() => (engine as any)._register('invalid_type', 'test', () => {})).toThrow('Invalid formula pipeline type');
-    await expect((engine as any).applyChain('invalid_type', {}, 100)).rejects.toThrow('Invalid formula pipeline type');
+    expect(() => engine._register('invalid_type', 'test', () => 0)).toThrow('Invalid formula pipeline type');
+    await expect(engine.applyChain('invalid_type', {}, 100)).rejects.toThrow('Invalid formula pipeline type');
   });
 });

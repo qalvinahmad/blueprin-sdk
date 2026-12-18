@@ -26,6 +26,7 @@ export function createEventHandler(name, handler) {
     try {
       return handler(data);
     } catch (error) {
+      // eslint-disable-next-line no-console -- reports the handler error before rethrowing; this helper is the logging point
       console.error(`[Blueprin Event:${name}] Error:`, error);
       throw error;
     }
@@ -40,6 +41,7 @@ export const EventPatterns = {
    * Log all events for debugging
    */
   logger: (eventName) => (data) => {
+    // eslint-disable-next-line no-console -- EventPatterns.logger is an opt-in console debug logger
     console.log(`[Blueprin Event:${eventName}]`, data);
   },
 

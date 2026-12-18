@@ -11,6 +11,16 @@ import { MaterialsClient } from './materials-client.js';
 import { RabClient } from './rab-client.js';
 import { PlansClient } from './plans-client.js';
 
+/** Fields read from an API response body when handling errors. */
+interface ErrorBody {
+  success?: boolean;
+  error?: string;
+  required_scope?: string;
+  available_scopes?: string[];
+  retry_after_ms?: number;
+  limit_type?: string;
+}
+
 export class BlueprinClient {
   private apiKey?: string;
   private authToken?: string;
@@ -61,24 +71,24 @@ export class BlueprinClient {
   /**
    * Authenticated request with retry mechanism & error handling
    */
-  public async request<T>(endpoint: string, params?: Record<string, any>): Promise<ApiResponse<T>> {
+  public async request<T>(endpoint: string, params?: object): Promise<ApiResponse<T>> {
     return this.executeWithRetry<T>(endpoint, params, true);
   }
 
   /**
    * Public request (without API key)
    */
-  public async publicRequest<T>(endpoint: string, params?: Record<string, any>): Promise<ApiResponse<T>> {
+  public async publicRequest<T>(endpoint: string, params?: object): Promise<ApiResponse<T>> {
     return this.executeWithRetry<T>(endpoint, params, false);
   }
 
   private async executeWithRetry<T>(
     endpoint: string,
-    params: Record<string, any> | undefined,
+    params: object | undefined,
     authenticated: boolean
   ): Promise<ApiResponse<T>> {
     let attempt = 0;
-    let lastError: any = null;
+    let lastError: unknown = null;
 
     while (attempt <= this.maxRetries) {
       try {
@@ -114,7 +124,7 @@ export class BlueprinClient {
         clearTimeout(timeoutId);
 
         // Parse JSON response
-        let body: any;
+        let body: ErrorBody;
         const text = await response.text();
         try {
           body = text ? JSON.parse(text) : {};
@@ -163,7 +173,7 @@ export class BlueprinClient {
           statusCode: response.status,
           details: body,
         });
-      } catch (err: any) {
+      } catch (err) {
         lastError = err;
         
         // Don't retry auth or scope errors

@@ -5,7 +5,7 @@
 import { PluginManager } from './plugin-manager.js';
 import { EventBus } from './event-bus.js';
 import { HookRegistry } from './hook-registry.js';
-import { StorageAdapter } from './storage-adapter.js';
+import { StorageAdapter, type StorageAdapterDriver } from './storage-adapter.js';
 import { Logger } from './logger.js';
 import { ConfigManager } from './config-manager.js';
 import { ReportClient } from '../report/index.js';
@@ -24,32 +24,75 @@ import { BimClient } from '../bim/index.js';
 import { CollabClient } from '../collab/index.js';
 import { FieldClient } from '../field/index.js';
 import { PreferencesManager } from '../preferences/index.js';
+import type { UserPreferences } from '../preferences/types.js';
+import type { SupabaseClientLike } from './deps.js';
+
+/**
+ * True for a {@link StorageAdapter} (or a compatible object exposing the
+ * lifecycle methods the SDK calls). Plain `get`/`set` drivers return false
+ * and get wrapped, so `sdk.init()` and plugin storage scoping work with them.
+ */
+function isFullStorageAdapter(
+  storage: StorageAdapter | StorageAdapterDriver | undefined,
+): storage is StorageAdapter {
+  if (!storage) return false;
+  if (storage instanceof StorageAdapter) return true;
+  const candidate = storage as Partial<StorageAdapter>;
+  return typeof candidate.init === 'function' && typeof candidate.createScoped === 'function';
+}
+
+/** Options accepted by the {@link BlueprinSDK} constructor. */
+export interface BlueprinSDKOptions {
+  appId?: string;
+  supabaseUrl?: string;
+  supabaseKey?: string;
+  storagePrefix?: string;
+  debug?: boolean;
+  /** An existing `@supabase/supabase-js` client. */
+  supabaseClient?: SupabaseClientLike;
+  telemetryEnabled?: boolean;
+  /** @deprecated Accepted for backward compatibility; currently unused. */
+  apiUrl?: string;
+  /** Backward-compatible nested config (used by the main app's plugin host). */
+  config?: { supabaseUrl?: string; supabaseAnonKey?: string; debug?: boolean };
+  /** Logger options; `prefix` overrides the default `[BlueprinSDK:<appId>]`. */
+  logger?: { prefix?: string };
+  /**
+   * Custom storage. Either a {@link StorageAdapter} instance, used as-is, or
+   * a plain driver object (`get`/`set`, optionally `remove`/`has`/`keys`/
+   * `clear`, sync or async — e.g. backed by React Native AsyncStorage), which
+   * the SDK wraps in a {@link StorageAdapter}.
+   */
+  storageAdapter?: StorageAdapter | StorageAdapterDriver;
+  /** Initial user preferences passed to {@link PreferencesManager}. */
+  preferences?: Partial<UserPreferences>;
+}
 
 export class BlueprinSDK {
-  private _logger: any;
-  private _config: any;
-  private _storage: any;
-  private _eventBus: any;
-  private _hookRegistry: any;
-  private _pluginManager: any;
-  private _report: any;
-  private _connectors: any;
-  private _workforce: any;
-  private _projects: any;
-  private _materials: any;
-  private _rab: any;
-  private _schedule: any;
-  private _marketplace: any;
-  private _auth: any;
-  private _takeoff: any;
-  private _bim: any;
-  private _collab: any;
-  private _field: any;
-  private _preferences: any;
-  private _telemetry: any;
-  private _initialized: any;
+  private _logger: Logger;
+  private _config: ConfigManager;
+  private _storage: StorageAdapter;
+  private _eventBus: EventBus;
+  private _hookRegistry: HookRegistry;
+  private _pluginManager: PluginManager;
+  private _report: ReportClient;
+  private _connectors: ConnectorRegistry;
+  private _workforce: WorkforceClient;
+  private _projects: ProjectClient;
+  private _materials: MaterialClient;
+  private _rab: RabClient;
+  private _schedule: ScheduleClient;
+  private _marketplace: MarketplaceClient;
+  private _auth: AuthClient;
+  private _takeoff: TakeoffClient;
+  private _bim: BimClient;
+  private _collab: CollabClient;
+  private _field: FieldClient;
+  private _preferences: PreferencesManager;
+  private _telemetry: TelemetryManager;
+  private _initialized: boolean;
 
-  constructor(options: any = {}) {
+  constructor(options: BlueprinSDKOptions = {}) {
     const {
       appId = 'blueprin-app',
       supabaseUrl,
@@ -58,8 +101,8 @@ export class BlueprinSDK {
       debug = false,
       supabaseClient,
       telemetryEnabled = false,
-      // Backward-compatible aliases (used by main app plugin-host-context)
-      apiUrl,
+      // Backward-compatible aliases (used by main app plugin-host-context).
+      // `apiUrl` is still accepted in BlueprinSDKOptions but has no effect.
       config,
       logger: loggerOption,
       storageAdapter,
@@ -74,12 +117,13 @@ export class BlueprinSDK {
     const loggerPrefix = loggerOption?.prefix || `[BlueprinSDK:${appId}]`;
     this._logger = new Logger({ prefix: loggerPrefix, debug: resolvedDebug });
     this._config = new ConfigManager({ appId, storagePrefix });
-    this._storage = storageAdapter || new StorageAdapter({
+    this._storage = isFullStorageAdapter(storageAdapter) ? storageAdapter : new StorageAdapter({
       prefix: storagePrefix,
       supabaseClient,
       supabaseUrl: resolvedSupabaseUrl,
       supabaseKey: resolvedSupabaseKey,
       logger: this._logger,
+      adapter: storageAdapter,
     });
     this._eventBus = new EventBus({ logger: this._logger });
     this._hookRegistry = new HookRegistry({ logger: this._logger });
@@ -190,85 +234,94 @@ export class BlueprinSDK {
     return PLUGIN_API_VERSION;
   }
 
-  get plugins() {
+  /*
+   * The module getters below are typed `any` in the 1.x API. Their concrete
+   * types (PluginManager, EventBus, CollabClient, ...) are stricter than what
+   * existing TypeScript consumers were compiled against (e.g. callbacks that
+   * return a value where `void` is declared), so narrowing them is deferred to
+   * the next major version. The private fields are fully typed.
+   */
+  /* eslint-disable @typescript-eslint/no-explicit-any -- see comment above */
+  get plugins(): any {
     return this._pluginManager;
   }
 
-  get events() {
+  get events(): any {
     return this._eventBus;
   }
 
-  get hooks() {
+  get hooks(): any {
     return this._hookRegistry;
   }
 
-  get storage() {
+  get storage(): any {
     return this._storage;
   }
 
-  get config() {
+  get config(): any {
     return this._config;
   }
 
-  get logger() {
+  get logger(): any {
     return this._logger;
   }
 
-  get telemetry() {
+  get telemetry(): any {
     return this._telemetry;
   }
 
-  get reports() {
+  get reports(): any {
     return this._report;
   }
 
-  get connectors() {
+  get connectors(): any {
     return this._connectors;
   }
 
-  get workforce() {
+  get workforce(): any {
     return this._workforce;
   }
 
-  get projects() {
+  get projects(): any {
     return this._projects;
   }
 
-  get materials() {
+  get materials(): any {
     return this._materials;
   }
 
-  get rab() {
+  get rab(): any {
     return this._rab;
   }
 
-  get schedule() {
+  get schedule(): any {
     return this._schedule;
   }
 
-  get marketplace() {
+  get marketplace(): any {
     return this._marketplace;
   }
 
-  get auth() {
+  get auth(): any {
     return this._auth;
   }
 
-  get takeoff() {
+  get takeoff(): any {
     return this._takeoff;
   }
 
-  get bim() {
+  get bim(): any {
     return this._bim;
   }
 
-  get collab() {
+  get collab(): any {
     return this._collab;
   }
 
-  get field() {
+  get field(): any {
     return this._field;
   }
+  /* eslint-enable @typescript-eslint/no-explicit-any */
 
   get preferences(): PreferencesManager {
     return this._preferences;

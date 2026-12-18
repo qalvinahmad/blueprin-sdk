@@ -9,9 +9,10 @@ function isBrowser() {
 }
 
 export class ConfigManager {
-  private _appId: any;
-  private _storagePrefix: any;
-  private _configs: any;
+  private _appId: string;
+  private _storagePrefix: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- config values are arbitrary JSON and are exposed as `any` by get()/getAll() in the 1.x API
+  private _configs: Map<string, any>;
   constructor({ appId, storagePrefix }) {
     this._appId = appId;
     this._storagePrefix = storagePrefix;

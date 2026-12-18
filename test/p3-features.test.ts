@@ -1,7 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { BimEngine, BimClient } from '../lib/src/bim/index.ts';
-import { CollabClient } from '../lib/src/collab/index.ts';
-import { FieldClient } from '../lib/src/field/index.ts';
+import { describe, it, expect } from 'vitest';
+import { BimEngine } from '../lib/src/bim/index.ts';
 import { BlueprinSDK } from '../lib/src/core/sdk.ts';
 import type { BimModel } from '../lib/src/bim/types.ts';
 

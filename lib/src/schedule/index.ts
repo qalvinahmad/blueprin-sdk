@@ -3,11 +3,20 @@
  */
 
 import { generateId } from '../utils/index.js';
+import type { EventsLike, HooksLike, StorageLike } from '../core/deps.js';
+
+/** Options accepted by {@link ScheduleClient.generate}; unknown keys are ignored. */
+interface ScheduleGenerateOptions {
+  /** Project start date (Date, ISO string or timestamp). Defaults to now. */
+  startDate?: Date | string | number;
+  /** Working days per week. Defaults to 6. */
+  workDaysPerWeek?: number;
+}
 
 export class ScheduleClient {
-  private _storage: any;
-  private _hooks: any;
-  private _events: any;
+  private _storage: StorageLike;
+  private _hooks: HooksLike;
+  private _events: EventsLike;
   static PHASES = [
     { code: 'PERSIAPAN', name: 'Persiapan', description: 'Site preparation, clearing, demolition' },
     { code: 'STRUKTUR', name: 'Struktur', description: 'Foundation, columns, beams, slabs' },
@@ -39,10 +48,14 @@ export class ScheduleClient {
     };
   }
 
-  async generate(projectId, options: any = {}) {
-    const ctx = await this._hooks.executeBefore('blueprin:before:schedule:generate', { projectId, options });
+  async generate(projectId, options: object = {}) {
+    const ctx = await this._hooks.executeBefore('blueprin:before:schedule:generate', {
+      projectId,
+      options: options as ScheduleGenerateOptions,
+    });
 
-    const startDate = ctx.options.startDate || new Date();
+    // Accept a Date, an ISO date string or a timestamp (strings used to throw on toISOString()).
+    const startDate = new Date(ctx.options.startDate || Date.now());
     const workDaysPerWeek = ctx.options.workDaysPerWeek || 6;
 
     const phases = ScheduleClient.PHASES.map((phase, index) => ({

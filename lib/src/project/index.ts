@@ -3,11 +3,12 @@
  */
 
 import { generateId } from '../utils/index.js';
+import type { EventsLike, HooksLike, StorageLike } from '../core/deps.js';
 
 export class ProjectClient {
-  private _storage: any;
-  private _hooks: any;
-  private _events: any;
+  private _storage: StorageLike;
+  private _hooks: HooksLike;
+  private _events: EventsLike;
   constructor({ storage, hooks, events }) {
     this._storage = storage;
     this._hooks = hooks;

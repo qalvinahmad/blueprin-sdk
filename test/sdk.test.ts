@@ -4,10 +4,8 @@ import {
   definePlugin,
   EventBus,
   HookRegistry,
-  StorageAdapter,
   Logger,
   formatIDR,
-  formatDate,
   cn,
   generateId,
   PLUGIN_LIFECYCLE,
@@ -36,7 +34,7 @@ describe('BlueprinSDK', () => {
         id: 'test-plugin',
         name: 'Test Plugin',
         version: '1.0.0',
-        activate(ctx) {
+        activate() {
           activated = true;
           return { api: { test: () => true } };
         },
@@ -277,7 +275,7 @@ describe('HookRegistry', () => {
   it('should enforce a 200ms timeout on hook execution', async () => {
     let finished = false;
 
-    hooks.register('test:timeout', async (data) => {
+    hooks.register('test:timeout', async () => {
       await new Promise((resolve) => setTimeout(resolve, 300));
       finished = true; // Should not reach here during the hook execute wait
       return { modified: true };
@@ -293,11 +291,11 @@ describe('HookRegistry', () => {
   it('should gracefully handle hooks that throw an error', async () => {
     let secondHookCalled = false;
 
-    hooks.register('test:error', (data) => {
+    hooks.register('test:error', () => {
       throw new Error('Intentional crash');
     }, { priority: 10 });
 
-    hooks.register('test:error', (data) => {
+    hooks.register('test:error', () => {
       secondHookCalled = true;
       return { modified: true };
     }, { priority: 5 });

@@ -49,6 +49,7 @@ export type SignalingMessageType =
   | 'participant_joined'
   | 'participant_left';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- payload defaults to `any` in the 1.x API
 export interface WebRTCSignalingMessage<T = any> {
   type: SignalingMessageType;
   roomId: string;
@@ -76,7 +77,7 @@ export interface VoiceCallOptions {
   /** STUN/TURN ICE server configuration */
   iceServers?: IceServerConfig[];
   /** Audio media track constraints or boolean flag */
-  audioConstraints?: boolean | Record<string, any>;
+  audioConstraints?: boolean | object;
   /** Auto answer incoming ringing calls */
   autoAnswer?: boolean;
   /** Custom signaling send handler */
@@ -90,6 +91,8 @@ export interface VoiceCallOptions {
 export interface VoiceCallEvents {
   onStateChange?: (state: CallState) => void;
   onParticipantsChange?: (participants: CallParticipant[]) => void;
+  /** Receives the remote `MediaStream` (or the platform's equivalent, e.g. react-native-webrtc). */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- platform-specific stream type; `any` is part of the 1.x API
   onRemoteStream?: (stream: any, participantId: string) => void;
   onError?: (error: Error) => void;
   onMuteChange?: (isMuted: boolean) => void;

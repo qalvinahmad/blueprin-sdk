@@ -14,7 +14,9 @@
 export interface User {
   id: string;
   email: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Supabase user metadata is free-form JSON; `any` is part of the 1.x API
   user_metadata?: Record<string, any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Supabase app metadata is free-form JSON; `any` is part of the 1.x API
   app_metadata?: Record<string, any>;
   created_at?: string;
 }
@@ -236,6 +238,7 @@ export interface Task {
 
 export interface Schedule {
   projectId: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- phase rows are free-form JSON; `any` is part of the 1.x API
   phases: any[];
   tasks: Task[];
   startDate?: string;
@@ -280,6 +283,7 @@ export interface RFQQuote {
   rfq_id: string;
   supplier_id: string;
   supplier_name?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- quote line items are free-form JSON; `any` is part of the 1.x API
   items: any[];
   subtotal: number;
   delivery_fee: number;
@@ -378,6 +382,7 @@ export interface Project {
   budget?: number;
   building_type?: string;
   project_status: ProjectStatus;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- free-form project metadata column; `any` is part of the 1.x API
   meta?: Record<string, any>;
   created_at?: string;
   updated_at?: string;
@@ -428,9 +433,13 @@ export interface PluginManifest {
   /** Plugin pricing configuration. */
   pricing?: PluginPricing;
   ui?: {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- host-defined UI contributions; `any` is part of the 1.x API
     menus?: any[];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- host-defined UI contributions; `any` is part of the 1.x API
     panels?: any[];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- host-defined UI contributions; `any` is part of the 1.x API
     widgets?: any[];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- host-defined UI contributions; `any` is part of the 1.x API
     pages?: any[];
   };
 }
@@ -782,7 +791,8 @@ export interface ConnectorConfig {
 export type TelemetryLifecycle = 'track' | 'enable' | 'disable' | 'handler_added' | 'handler_removed';
 
 export interface TelemetryContext {
-  track: (eventName: string, payload?: Record<string, any>) => Promise<any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- resolves to the tracked event (or null); `any` is part of the 1.x API
+  track: (eventName: string, payload?: object) => Promise<any>;
   isEnabled: () => boolean;
 }
 
@@ -827,7 +837,7 @@ export interface ReportGenerateOptions {
   projectId?: string;
   startDate?: string;
   endDate?: string;
-  filters?: Record<string, any>;
+  filters?: object;
   columns?: string[];
   groupBy?: string;
   sortBy?: string;
@@ -840,6 +850,7 @@ export interface ReportResult {
   success: boolean;
   reportType: string;
   format: ReportFormat;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- report payload shape depends on the report type; `any` is part of the 1.x API
   data: any;
   totalRows: number;
   generatedAt: string;

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { BlueprinSDK, definePlugin } from '../lib/src/index.ts';
 
 function createTestSDK() {
@@ -466,10 +466,12 @@ describe('PluginManager permission denied paths', () => {
 
     await sdk.plugins.activate('full-perms');
     expect(eventReceived).toBe(true);
+    await sdk.hooks.execute('full:hook', {});
+    expect(hookExecuted).toBe(true);
   });
 
   it('should deny ui:inject when permission missing during registerSlot', async () => {
-    let capturedError: any = null;
+    const captured: { error?: Error } = {};
 
     await sdk.plugins.register(
       definePlugin({
@@ -477,11 +479,11 @@ describe('PluginManager permission denied paths', () => {
         name: 'No UI Inject',
         version: '1.0.0',
         permissions: [],
-        activate: async (ctx: any) => {
+        activate: async (ctx) => {
           try {
             ctx.ui.registerSlot('test-slot', () => null);
-          } catch (e: any) {
-            capturedError = e;
+          } catch (e) {
+            captured.error = e as Error;
           }
           return { api: {} };
         },
@@ -489,8 +491,8 @@ describe('PluginManager permission denied paths', () => {
     );
 
     await sdk.plugins.activate('no-ui-inject');
-    expect(capturedError).toBeDefined();
-    expect(capturedError.message).toMatch(/ui:inject/);
+    expect(captured.error).toBeDefined();
+    expect(captured.error?.message).toMatch(/ui:inject/);
   });
 });
 

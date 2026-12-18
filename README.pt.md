@@ -109,7 +109,7 @@ const sdk = new BlueprinSDK({
 await sdk.init();
 
 console.log(sdk.getInfo());
-// { version: '1.0.1', plugins: 0, hooks: 0, events: 0, initialized: true }
+// { version: '1.0.1', plugins: 0, hooks: 0, events: 4, initialized: true }
 ```
 
 ## Crie Seu Primeiro Plugin

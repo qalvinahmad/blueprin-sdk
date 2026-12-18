@@ -2,10 +2,12 @@
  * Auth Module - SDK interface for authentication
  */
 
+import type { EventsLike, StorageLike, SupabaseClientLike } from '../core/deps.js';
+
 export class AuthClient {
-  private _storage: any;
-  private _events: any;
-  private _supabase: any;
+  private _storage: StorageLike;
+  private _events: EventsLike;
+  private _supabase: SupabaseClientLike;
   constructor({ storage, events, supabaseClient }) {
     this._storage = storage;
     this._events = events;

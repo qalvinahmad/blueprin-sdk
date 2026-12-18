@@ -1,11 +1,23 @@
 /**
  * Report Registry - Manages custom report definitions and generation
  */
+
+import type { EventsLike, HooksLike, LoggerLike } from '../core/deps.js';
+
+/** A report registered with {@link ReportClient.register}. */
+interface RegisteredReport {
+  pluginId: string;
+  name?: string;
+  description?: string;
+  generate?: (context: object) => unknown;
+  layout?: unknown;
+}
+
 export class ReportClient {
-  private _hooks: any;
-  private _events: any;
-  private _logger: any;
-  private _reports: any;
+  private _hooks: HooksLike;
+  private _events: EventsLike;
+  private _logger: LoggerLike;
+  private _reports: Map<string, RegisteredReport>;
   constructor({ hooks, events, logger }) {
     this._hooks = hooks;
     this._events = events;
@@ -36,7 +48,8 @@ export class ReportClient {
   /**
    * Get a report definition
    */
-  get(reportId) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- returns the caller's own definition object; `any` is part of the 1.x API
+  get(reportId): any {
     return this._reports.get(reportId);
   }
 
@@ -44,7 +57,7 @@ export class ReportClient {
    * List all registered reports
    */
   list() {
-    return Array.from(this._reports.entries()).map(([id, def]: any) => ({
+    return Array.from(this._reports.entries()).map(([id, def]) => ({
       id,
       name: def.name || id,
       description: def.description || '',
@@ -71,7 +84,8 @@ export class ReportClient {
     const preCtx = await this._hooks.executeBefore(`blueprin:before:report:${reportId}`, context);
     
     // Call the actual report generator logic if provided
-    let result = preCtx;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the generated output is report-defined; generate() resolves to `any` in the 1.x API
+    let result: any = preCtx;
     if (typeof report.generate === 'function') {
       result = await report.generate(preCtx);
     }

@@ -52,6 +52,7 @@ export type WebhookEventType =
   | 'project.synced'
   | 'rab.exported';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- event data defaults to `any` in the 1.x API
 export interface WebhookPayload<T = any> {
   id: string;
   event: WebhookEventType;

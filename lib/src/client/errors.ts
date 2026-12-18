@@ -4,11 +4,13 @@
 
 export class BlueprinApiError extends Error {
   public statusCode?: number;
+  /** Parsed error response body. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw API error body; `any` is part of the 1.x API
   public details?: any;
   public limitType?: string;
   public retryAfterMs?: number;
 
-  constructor(message: string, options?: { statusCode?: number; details?: any; limitType?: string; retryAfterMs?: number }) {
+  constructor(message: string, options?: { statusCode?: number; details?: unknown; limitType?: string; retryAfterMs?: number }) {
     super(message);
     this.name = 'BlueprinApiError';
     this.statusCode = options?.statusCode;

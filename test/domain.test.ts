@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { BlueprinSDK, definePlugin } from '../lib/src/index.ts';
+import { BlueprinSDK } from '../lib/src/index.ts';
 import { ProjectClient } from '../lib/src/project/index.ts';
 import { MaterialClient } from '../lib/src/material/index.ts';
 import { RabClient } from '../lib/src/rab/index.ts';
@@ -71,7 +71,6 @@ describe('MaterialClient', () => {
       hooks: sdk.hooks,
       events: sdk.events,
     });
-    const project = await sdk.plugins._sdk; // Use SDK's project creation
     projectId = 'test-project-id';
   });
 
@@ -225,6 +224,15 @@ describe('ScheduleClient', () => {
     expect(schedule.tasks).toEqual([]);
   });
 
+  it('should accept startDate as a Date or an ISO string', async () => {
+    const fromString = await client.generate(projectId, { startDate: '2026-03-01T00:00:00.000Z', workDaysPerWeek: 5 });
+    expect(fromString.startDate).toBe('2026-03-01T00:00:00.000Z');
+    expect(fromString.workDaysPerWeek).toBe(5);
+
+    const fromDate = await client.generate(projectId, { startDate: new Date('2026-04-01T00:00:00.000Z') });
+    expect(fromDate.startDate).toBe('2026-04-01T00:00:00.000Z');
+  });
+
   it('should create a task', async () => {
     const task = await client.createTask(projectId, {
       title: 'Pour foundation',
@@ -335,7 +343,7 @@ describe('ReportClient', () => {
   it('should register and generate a report', async () => {
     sdk.reports.register('rab-summary', {
       name: 'RAB Summary',
-      generate: (ctx) => ({ total: 1000 })
+      generate: () => ({ total: 1000 })
     });
 
     const list = sdk.reports.list();

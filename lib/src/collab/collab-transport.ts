@@ -66,7 +66,7 @@ export class CollabTransport {
         }
       };
 
-      this._ws.onerror = (event) => {
+      this._ws.onerror = () => {
         this._events.onError?.(new Error('WebSocket error'));
       };
 

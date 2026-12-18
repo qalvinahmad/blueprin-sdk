@@ -10,20 +10,65 @@
  */
 
 import { CONNECTOR_STATUS } from '../core/constants.js';
+import type { StorageLike } from '../core/deps.js';
+
+/** Options accepted by the {@link BaseConnector} constructor. */
+export interface ConnectorOptions {
+  id?: string;
+  name?: string;
+  version?: string;
+  logger?: {
+    info?: (...args: any[]) => void;
+    error?: (...args: any[]) => void;
+  };
+}
+
+/** Per-request options for {@link BaseConnector._request}. */
+export interface ConnectorRequestOptions {
+  headers?: Record<string, string>;
+  /** Abort the request after this many milliseconds. */
+  timeout?: number;
+}
+
+/**
+ * Connector configuration (base URL, credentials and provider specific
+ * settings). It is user supplied and exposed through the `config` getter as
+ * `any` in the 1.x API, so its values are not narrowed here.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see doc comment
+type ConnectorSettings = Record<string, any>;
+
+/** The instance methods {@link ConnectorRegistry} calls on a connector. */
+export interface ConnectorInstance {
+  connect(config?: object): unknown;
+  disconnect(): unknown;
+}
+
+/**
+ * A connector class that can be registered with {@link ConnectorRegistry}.
+ * Any subclass of {@link BaseConnector} qualifies, as does any class whose
+ * instances implement `connect()`/`disconnect()`.
+ */
+export type ConnectorClass = (new (options?: ConnectorOptions) => ConnectorInstance) & {
+  readonly name: string;
+  type?: string;
+  protocol?: string;
+  id?: string;
+};
 
 // ── Base Connector ───────────────────────────────────────────
 
 export class BaseConnector {
-  private _id: any;
-  private _name: any;
-  private _version: any;
-  private _config: any;
-  private _status: any;
-  private _logger: any;
+  private _id: string;
+  private _name: string;
+  private _version: string;
+  private _config: ConnectorSettings;
+  private _status: string;
+  private _logger: ConnectorOptions['logger'];
   static protocol = 'rest';
   static type = 'base';
 
-  constructor(options: any = {}) {
+  constructor(options: ConnectorOptions = {}) {
     const { id, name, version, logger } = options;
     this._status = CONNECTOR_STATUS.DISCONNECTED;
     this._config = {};
@@ -39,7 +84,7 @@ export class BaseConnector {
   get status() { return this._status; }
   get config() { return this._config; }
 
-  async connect(config: any = {}) {
+  async connect(config: object = {}) {
     this._config = config;
     this._status = CONNECTOR_STATUS.CONNECTING;
     try {
@@ -75,7 +120,7 @@ export class BaseConnector {
     }
   }
 
-  async _request(method: string, path: string, body?: any, options: any = {}) {
+  async _request(method: string, path: string, body?: unknown, options: ConnectorRequestOptions = {}) {
     const baseUrl = this._config.baseUrl || this._config.apiUrl;
     if (!baseUrl) throw new Error('baseUrl not configured');
 
@@ -112,13 +157,13 @@ export class BaseConnector {
       id: this._id,
       name: this._name,
       version: this._version,
-      protocol: (this.constructor as any).protocol,
-      type: (this.constructor as any).type,
+      protocol: (this.constructor as typeof BaseConnector).protocol,
+      type: (this.constructor as typeof BaseConnector).type,
       status: this._status,
     };
   }
 
-  async onConnect(_config: any) {}
+  async onConnect(_config: object) {}
   async onDisconnect() {}
   async onTest() { return true; }
 }
@@ -133,7 +178,9 @@ export class GoogleCalendarConnector extends BaseConnector {
   }
 
   async listEvents(params: { timeMin?: string; timeMax?: string; maxResults?: number } = {}) {
-    const query = new URLSearchParams(params as any).toString();
+    const query = new URLSearchParams(
+      Object.entries(params).map(([key, value]) => [key, String(value)]),
+    ).toString();
     return this._request('GET', `/api/calendar/google/events${query ? `?${query}` : ''}`);
   }
 
@@ -141,7 +188,7 @@ export class GoogleCalendarConnector extends BaseConnector {
     return this._request('DELETE', `/api/calendar/google/events/${eventId}`);
   }
 
-  async syncSchedule(scheduleTasks: any[]) {
+  async syncSchedule(scheduleTasks: unknown[]) {
     return this._request('POST', '/api/calendar/google/sync', { tasks: scheduleTasks });
   }
 }
@@ -151,19 +198,19 @@ export class GoogleCalendarConnector extends BaseConnector {
 export class NotionConnector extends BaseConnector {
   static type = 'notion';
 
-  async queryDatabase(databaseId: string, filter?: any, sorts?: any[]) {
+  async queryDatabase(databaseId: string, filter?: unknown, sorts?: unknown[]) {
     return this._request('POST', `/api/notion/databases/${databaseId}/query`, { filter, sorts });
   }
 
-  async createPage(pageData: { parentDatabaseId: string; properties: Record<string, any>; children?: any[] }) {
+  async createPage(pageData: { parentDatabaseId: string; properties: object; children?: unknown[] }) {
     return this._request('POST', '/api/notion/pages', pageData);
   }
 
-  async updatePage(pageId: string, properties: Record<string, any>) {
+  async updatePage(pageId: string, properties: object) {
     return this._request('PATCH', `/api/notion/pages/${pageId}`, { properties });
   }
 
-  async syncRAB(databaseId: string, rabItems: any[]) {
+  async syncRAB(databaseId: string, rabItems: unknown[]) {
     return this._request('POST', '/api/notion/sync-rab', { databaseId, items: rabItems });
   }
 }
@@ -177,7 +224,7 @@ export class WhatsAppConnector extends BaseConnector {
     return this._request('POST', '/api/messages/whatsapp/send', { to, message });
   }
 
-  async sendTemplate(to: string, templateId: string, data: Record<string, any> = {}) {
+  async sendTemplate(to: string, templateId: string, data: object = {}) {
     return this._request('POST', '/api/messages/whatsapp/template', { to, templateId, data });
   }
 
@@ -204,7 +251,7 @@ export class MessagingConnector extends WhatsAppConnector {
 export class TelegramConnector extends BaseConnector {
   static type = 'telegram';
 
-  async sendMessage(chatId: string, text: string, options: any = {}) {
+  async sendMessage(chatId: string, text: string, options: object = {}) {
     return this._request('POST', '/api/integrations/telegram/send', { chatId, text, ...options });
   }
 
@@ -226,7 +273,7 @@ export class TelegramConnector extends BaseConnector {
 export class DiscordConnector extends BaseConnector {
   static type = 'discord';
 
-  async sendWebhook(webhookUrl: string, payload: { content?: string; username?: string; embeds?: any[] }) {
+  async sendWebhook(webhookUrl: string, payload: { content?: string; username?: string; embeds?: unknown[] }) {
     return this._request('POST', '/api/integrations/discord/webhook', { webhookUrl, ...payload });
   }
 
@@ -240,7 +287,7 @@ export class DiscordConnector extends BaseConnector {
 export class TeamsConnector extends BaseConnector {
   static type = 'teams';
 
-  async sendCard(webhookUrl: string, cardData: { title: string; text: string; sections?: any[]; potentialAction?: any[] }) {
+  async sendCard(webhookUrl: string, cardData: { title: string; text: string; sections?: unknown[]; potentialAction?: unknown[] }) {
     return this._request('POST', '/api/integrations/teams/card', { webhookUrl, ...cardData });
   }
 
@@ -254,7 +301,7 @@ export class TeamsConnector extends BaseConnector {
 export class SlackConnector extends BaseConnector {
   static type = 'slack';
 
-  async sendMessage(channelOrWebhook: string, payload: { text: string; blocks?: any[]; attachments?: any[] }) {
+  async sendMessage(channelOrWebhook: string, payload: { text: string; blocks?: unknown[]; attachments?: unknown[] }) {
     return this._request('POST', '/api/integrations/slack/send', { channel: channelOrWebhook, ...payload });
   }
 
@@ -298,11 +345,11 @@ export class JiraConnector extends BaseConnector {
     return this._request('GET', `/api/integrations/jira/issues/${issueKey}`);
   }
 
-  async updateIssue(issueKey: string, fields: Record<string, any>) {
+  async updateIssue(issueKey: string, fields: object) {
     return this._request('PUT', `/api/integrations/jira/issues/${issueKey}`, { fields });
   }
 
-  async syncTasks(projectKey: string, tasks: any[]) {
+  async syncTasks(projectKey: string, tasks: unknown[]) {
     return this._request('POST', '/api/integrations/jira/sync-tasks', { projectKey, tasks });
   }
 }
@@ -320,11 +367,11 @@ export class LinearConnector extends BaseConnector {
     return this._request('GET', `/api/integrations/linear/issues/${issueId}`);
   }
 
-  async updateIssue(issueId: string, input: Record<string, any>) {
+  async updateIssue(issueId: string, input: object) {
     return this._request('PATCH', `/api/integrations/linear/issues/${issueId}`, input);
   }
 
-  async syncMilestones(teamId: string, milestones: any[]) {
+  async syncMilestones(teamId: string, milestones: unknown[]) {
     return this._request('POST', '/api/integrations/linear/sync-milestones', { teamId, milestones });
   }
 }
@@ -350,7 +397,7 @@ export class OneDriveConnector extends BaseConnector {
     return this._request('GET', `/api/integrations/onedrive/list?path=${encodeURIComponent(folderPath)}`);
   }
 
-  async backupRAB(fileName: string, rabData: any) {
+  async backupRAB(fileName: string, rabData: unknown) {
     return this._request('POST', '/api/integrations/onedrive/backup-rab', { fileName, rabData });
   }
 }
@@ -372,7 +419,7 @@ export class ConfluenceConnector extends BaseConnector {
     return this._request('GET', `/api/integrations/confluence/pages/${pageId}`);
   }
 
-  async exportRABDocumentation(spaceKey: string, rabReport: any) {
+  async exportRABDocumentation(spaceKey: string, rabReport: unknown) {
     return this._request('POST', '/api/integrations/confluence/export-rab', { spaceKey, rabReport });
   }
 }
@@ -394,7 +441,7 @@ export class MiroConnector extends BaseConnector {
     return this._request('POST', `/api/integrations/miro/boards/${boardId}/sticky-notes`, noteData);
   }
 
-  async syncWBS(boardId: string, wbsNodes: any[]) {
+  async syncWBS(boardId: string, wbsNodes: unknown[]) {
     return this._request('POST', `/api/integrations/miro/boards/${boardId}/sync-wbs`, { nodes: wbsNodes });
   }
 }
@@ -409,7 +456,7 @@ export class AccountingConnector extends BaseConnector {
     return data.accounts || data;
   }
 
-  async createJournalEntry(entry: any) {
+  async createJournalEntry(entry: unknown) {
     return this._request('POST', '/api/journal-entries', entry);
   }
 
@@ -422,7 +469,7 @@ export class AccountingConnector extends BaseConnector {
     return data.accounts || data;
   }
 
-  async createBill(bill: any) {
+  async createBill(bill: unknown) {
     return this._request('POST', '/api/bills', bill);
   }
 
@@ -448,7 +495,7 @@ export class BankConnector extends BaseConnector {
     return this._request('GET', `/api/accounts/${accountId}/mutations?start=${startDate}&end=${endDate}`);
   }
 
-  async createTransfer(transferData: any) {
+  async createTransfer(transferData: unknown) {
     return this._request('POST', '/api/transfers', transferData);
   }
 
@@ -474,7 +521,7 @@ export class SupplierConnector extends BaseConnector {
     return this._request('GET', '/api/catalog');
   }
 
-  async submitPurchaseOrder(poData: any) {
+  async submitPurchaseOrder(poData: unknown) {
     return this._request('POST', '/api/purchase-orders', poData);
   }
 
@@ -486,7 +533,7 @@ export class SupplierConnector extends BaseConnector {
     return this._request('GET', `/api/purchase-orders/${orderId}/tracking`);
   }
 
-  async submitRFQ(rfqData: any) {
+  async submitRFQ(rfqData: unknown) {
     return this._request('POST', '/api/rfqs', rfqData);
   }
 
@@ -512,7 +559,7 @@ export class BPJSConnector extends BaseConnector {
     return this._request('GET', `/api/bpjs/claims/${claimId}`);
   }
 
-  async registerEmployee(employee: any) {
+  async registerEmployee(employee: unknown) {
     return this._request('POST', '/api/bpjs/employees', employee);
   }
 
@@ -528,10 +575,16 @@ export class BPJSConnector extends BaseConnector {
 // ── Connector Registry ───────────────────────────────────────
 
 export class ConnectorRegistry {
-  private _connectors: Map<string, any>;
+  private _connectors: Map<string, ConnectorClass>;
+  /*
+   * Instances are concrete connector subclasses. `create()`/`getInstance()`
+   * return them as `any` (1.x API) so callers can use subclass methods such as
+   * `sendMessage()` without a cast.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see comment above
   private _instances: Map<string, any>;
-  private _storage: any;
-  private _logger: any;
+  private _storage: StorageLike | null | undefined;
+  private _logger: ConnectorOptions['logger'];
 
   static STANDARD_CONNECTORS = [
     GoogleCalendarConnector,
@@ -554,7 +607,11 @@ export class ConnectorRegistry {
     BPJSConnector,
   ];
 
-  constructor({ storage, logger, autoRegisterDefaults = false }: any = {}) {
+  constructor({
+    storage,
+    logger,
+    autoRegisterDefaults = false,
+  }: { storage?: StorageLike | null; logger?: ConnectorOptions['logger']; autoRegisterDefaults?: boolean } = {}) {
     this._connectors = new Map();
     this._instances = new Map();
     this._storage = storage;
@@ -574,7 +631,7 @@ export class ConnectorRegistry {
     return this;
   }
 
-  private _registerClass(ConnectorClass: any) {
+  private _registerClass(ConnectorClass: ConnectorClass) {
     const id = ConnectorClass.name;
     const type = ConnectorClass.type;
 
@@ -585,25 +642,27 @@ export class ConnectorRegistry {
     }
   }
 
-  register(ConnectorClass: any) {
-    const id = ConnectorClass.name || ConnectorClass.id;
+  register(ConnectorClass: ConnectorClass) {
+    const id = (ConnectorClass.name || ConnectorClass.id) as string;
     if (this._connectors.has(id)) {
       throw new Error(`Connector "${id}" is already registered`);
     }
     this._registerClass(ConnectorClass);
   }
 
-  get(idOrType: string) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 1.x API returns the registered class (or undefined) as `any`
+  get(idOrType: string): any {
     if (!idOrType) return undefined;
     return this._connectors.get(idOrType) || this._connectors.get(idOrType.toLowerCase?.());
   }
 
-  async create(idOrType: string, config: any = {}) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- returns the concrete connector subclass; see `_instances`
+  async create(idOrType: string, config: object = {}): Promise<any> {
     let ConnectorClass = this.get(idOrType);
     if (!ConnectorClass) {
       // Auto-lookup in standard connectors if not yet registered in this instance
       const matched = ConnectorRegistry.STANDARD_CONNECTORS.find(
-        (c: any) => c.name === idOrType || c.type === idOrType || c.type === idOrType?.toLowerCase?.()
+        (c) => c.name === idOrType || c.type === idOrType || c.type === idOrType?.toLowerCase?.()
       );
       if (matched) {
         this._registerClass(matched);
@@ -626,8 +685,8 @@ export class ConnectorRegistry {
 
   list() {
     const unique = new Set();
-    const result: any[] = [];
-    for (const [_, Cls] of this._connectors.entries()) {
+    const result: Array<{ id: string; name: string; type: string | undefined; protocol: string | undefined }> = [];
+    for (const Cls of this._connectors.values()) {
       if (unique.has(Cls)) continue;
       unique.add(Cls);
       result.push({
@@ -641,7 +700,7 @@ export class ConnectorRegistry {
   }
 
   async disconnectAll() {
-    for (const [_, instance] of this._instances) {
+    for (const instance of this._instances.values()) {
       try {
         await instance.disconnect();
       } catch {

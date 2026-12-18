@@ -17,6 +17,7 @@ lib/*/index.d.ts
 lib/**/*.js
 lib/**/*.mjs
 lib/**/*.map
+lib/**/*.d.ts
 
 # Unignore source files in lib/src
 !lib/src/

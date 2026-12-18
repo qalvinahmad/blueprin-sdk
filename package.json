@@ -227,8 +227,5 @@
     "react-dom": {
       "optional": true
     }
-  },
-  "dependencies": {
-    "glob": "^13.0.6"
   }
 }

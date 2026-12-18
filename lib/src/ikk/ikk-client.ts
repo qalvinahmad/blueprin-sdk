@@ -36,7 +36,6 @@ import type {
   IKKHistory,
   IKKComparison,
   IKKCostEstimate,
-  IKKReferenceCity,
   IKKRegion,
 } from '../types/index.js';
 import { INDONESIA_PROVINCES } from '../types/index.js';

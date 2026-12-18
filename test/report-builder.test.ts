@@ -82,12 +82,12 @@ describe('ReportBuilder', () => {
   it('allows registering custom data source and custom formatter', async () => {
     const builder = new ReportBuilder();
     builder.registerDataSource('customData', async () => [{ title: 'Hello' }]);
-    builder.registerFormatter('customUpper', (data: any) => JSON.stringify(data).toUpperCase());
+    builder.registerFormatter('customUpper', (data) => JSON.stringify(data).toUpperCase());
     builder.registerReportType('customReport', {
       name: 'Custom',
       dataSources: ['customData'],
       formatter: 'customUpper',
-      generate: (d: any) => d.customData,
+      generate: (d) => d.customData,
     });
 
     const res = await builder.generate('customReport');
@@ -106,7 +106,7 @@ describe('ReportClient', () => {
     expect(() => client.register('empty_report', {})).toThrow("must define either a 'generate' function or a 'layout' component");
 
     // Force invalid report into internal map to test execution validation
-    (client as any)._reports.set('corrupt', { name: 'Corrupt' });
+    client['_reports'].set('corrupt', { name: 'Corrupt', pluginId: 'test' });
     await expect(client.generate('corrupt')).rejects.toThrow('Report "corrupt" is invalid');
   });
 });

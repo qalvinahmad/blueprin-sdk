@@ -1,13 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { BlueprinSDK } from '../lib/src/core/sdk.ts';
 import {
-  COLLAB_ROLE_DEFINITIONS,
   createOperation,
-  applyOperation,
   resolveConflicts,
-  incrementClock,
   mergeClocks,
-  happenedBefore,
   areConcurrent,
 } from '../lib/src/collab/index.ts';
 

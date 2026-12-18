@@ -26,7 +26,6 @@ import type {
   UserLicense,
   LicenseCheckResult,
   LicenseTier,
-  OrgLicenseStatus,
 } from '../types/index.js';
 
 export interface LicenseManagerOptions {

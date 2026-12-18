@@ -2,15 +2,29 @@
  * Hook Registry - Before/after lifecycle hooks for extensibility
  */
 
+import type { Logger } from './logger.js';
+
+/** Options accepted by {@link HookRegistry.register}. */
+export interface HookRegisterOptions {
+  pluginId?: string;
+  priority?: number;
+}
+
+interface HookEntry {
+  callback: (context: unknown) => unknown;
+  pluginId: string;
+  priority: number;
+}
+
 export class HookRegistry {
-  private _logger: any;
-  private _hooks: any;
+  private _logger: Pick<Logger, 'debug' | 'error'>;
+  private _hooks: Map<string, HookEntry[]>;
   constructor({ logger }) {
     this._logger = logger;
     this._hooks = new Map();
   }
 
-  register(hookName, callback, options: any = {}) {
+  register(hookName, callback, options: HookRegisterOptions = {}) {
     if (!this._hooks.has(hookName)) {
       this._hooks.set(hookName, []);
     }
@@ -21,7 +35,7 @@ export class HookRegistry {
       priority: options.priority || 0,
     };
 
-    const list = this._hooks.get(hookName);
+    const list = this._hooks.get(hookName)!;
     list.push(entry);
     list.sort((a, b) => b.priority - a.priority);
 
@@ -54,7 +68,7 @@ export class HookRegistry {
     for (const entry of list) {
       try {
         // Enforce a 200ms timeout for runtime sandboxing to prevent infinite loops/hangs
-        const result: any = await Promise.race([
+        const result = await Promise.race([
           Promise.resolve(entry.callback(data)),
           new Promise((_, reject) => 
             setTimeout(() => reject(new Error('Hook execution timed out (200ms limit)')), 200)
@@ -62,7 +76,7 @@ export class HookRegistry {
         ]);
 
         if (result !== undefined) {
-          data = { ...data, ...result };
+          data = { ...data, ...(result as object) };
         }
       } catch (error) {
         this._logger.error(`Hook "${hookName}" error in plugin "${entry.pluginId}":`, error);
@@ -95,7 +109,7 @@ export class HookRegistry {
     this._hooks.clear();
   }
 
-  count(hookName) {
+  count(hookName?: string) {
     if (hookName) {
       return this._hooks.get(hookName)?.length ?? 0;
     }
@@ -108,7 +122,7 @@ export class HookRegistry {
 
   createScoped(pluginId) {
     return {
-      register: (hookName, callback, options: any = {}) =>
+      register: (hookName, callback, options: HookRegisterOptions = {}) =>
         this.register(hookName, callback, { ...options, pluginId }),
       unregister: (hookName, callback) => this.unregister(hookName, callback),
       execute: (hookName, context) => this.execute(hookName, context),

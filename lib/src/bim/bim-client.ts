@@ -8,13 +8,14 @@ import { generateId } from '../utils/index.js';
 import { BimEngine } from './bim-engine.js';
 import { parseIfcFile, type IfcParseResult, type IfcParseOptions } from './ifc-parser.js';
 import type { BimModel, BimElement, BimModelSummary } from './types.js';
+import type { EventsLike, HooksLike, StorageLike } from '../core/deps.js';
 
 export class BimClient {
-  private _storage: any;
-  private _hooks: any;
-  private _events: any;
+  private _storage: StorageLike;
+  private _hooks: HooksLike;
+  private _events: EventsLike;
 
-  constructor({ storage, hooks, events }: { storage: any; hooks: any; events: any }) {
+  constructor({ storage, hooks, events }: { storage: StorageLike; hooks: HooksLike; events: EventsLike }) {
     this._storage = storage;
     this._hooks = hooks;
     this._events = events;

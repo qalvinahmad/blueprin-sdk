@@ -46,7 +46,7 @@ describe('HookPatterns.validator', () => {
 
 describe('HookPatterns.transformer', () => {
   it('should transform data', () => {
-    const transformerHook = HookPatterns.transformer((data) => ({ extra: 'added' }));
+    const transformerHook = HookPatterns.transformer(() => ({ extra: 'added' }));
     const result = transformerHook({ value: 1 });
     expect(result.value).toBe(1);
     expect(result.extra).toBe('added');

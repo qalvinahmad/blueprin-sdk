@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { BlueprinSDK } from '../lib/src/core/sdk.ts';
 
 describe('SDK backward-compat aliases', () => {
@@ -145,5 +145,30 @@ describe('SDK backward-compat aliases', () => {
     await sdk.init();
     await sdk.init(); // Should warn but not fail
     expect(sdk.getInfo().initialized).toBe(true);
+  });
+});
+
+describe('SDK custom storageAdapter', () => {
+  it('wraps a plain get/set driver so init() and plugin storage work', async () => {
+    const backing = new Map<string, unknown>();
+    const storageAdapter = {
+      get: async (key: string) => backing.get(key),
+      set: async (key: string, value: unknown) => { backing.set(key, value); },
+      remove: async (key: string) => { backing.delete(key); },
+    };
+    const sdk = new BlueprinSDK({ appId: 'test-driver', storageAdapter });
+    await sdk.init();
+
+    await sdk.storage.set('greeting', 'hello');
+    expect(backing.get('blueprin_sdk:greeting')).toBe('hello');
+    expect(await sdk.storage.get('greeting')).toBe('hello');
+    expect(typeof sdk.storage.createScoped('plugin-a').get).toBe('function');
+  });
+
+  it('uses a StorageAdapter instance as-is', async () => {
+    const { StorageAdapter } = await import('../lib/src/core/storage-adapter.ts');
+    const adapter = new StorageAdapter({ prefix: 'custom' });
+    const sdk = new BlueprinSDK({ appId: 'test-instance', storageAdapter: adapter });
+    expect(sdk.storage).toBe(adapter);
   });
 });

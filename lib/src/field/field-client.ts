@@ -17,13 +17,14 @@ import type {
   FieldEquipmentEntry,
   FieldIssue,
 } from './types.js';
+import type { EventsLike, HooksLike, StorageLike } from '../core/deps.js';
 
 export class FieldClient {
-  private _storage: any;
-  private _hooks: any;
-  private _events: any;
+  private _storage: StorageLike;
+  private _hooks: HooksLike;
+  private _events: EventsLike;
 
-  constructor({ storage, hooks, events }: { storage: any; hooks: any; events: any }) {
+  constructor({ storage, hooks, events }: { storage: StorageLike; hooks: HooksLike; events: EventsLike }) {
     this._storage = storage;
     this._hooks = hooks;
     this._events = events;
@@ -332,7 +333,12 @@ export class FieldClient {
     return list[idx];
   }
 
-  async resolveIssue(id: string, resolvedBy: string): Promise<FieldIssue | null> {
+  /**
+   * Mark an issue as resolved.
+   * @param _resolvedBy Accepted for API compatibility; not persisted yet
+   *   (`FieldIssue` has no resolver field).
+   */
+  async resolveIssue(id: string, _resolvedBy: string): Promise<FieldIssue | null> {
     return this.updateIssue(id, { status: 'resolved' });
   }
 }

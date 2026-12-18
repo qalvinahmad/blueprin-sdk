@@ -28,7 +28,6 @@ import type {
   CollabRoleDefinition,
   CollabCollaborator,
   CollabInviteResult,
-  InviteCollaboratorOptions,
   CreateCollabSessionOptions,
   CollabSession,
   ValidateCollabSessionResult,
@@ -45,17 +44,18 @@ import type {
 import { COLLAB_ROLE_DEFINITIONS } from './types.js';
 
 import { VoiceCallClient } from './webrtc/index.js';
+import type { EventsLike, StorageLike } from '../core/deps.js';
 
 export interface CollabClientOptions {
-  storage: any;
-  events: any;
+  storage: StorageLike;
+  events: EventsLike;
   baseUrl?: string;
   headers?: Record<string, string>;
 }
 
 export class CollabClient {
-  private _storage: any;
-  private _events: any;
+  private _storage: StorageLike;
+  private _events: EventsLike;
   private _baseUrl: string;
   private _headers: Record<string, string>;
   private _currentRoom: CollabRoom | null = null;
@@ -879,7 +879,7 @@ export class CollabClient {
 
   // ─── CRDT Document Editing ──────────────────────────────────────────────
 
-  initDocument(data: Record<string, any>): CollabDocumentState {
+  initDocument(data: object): CollabDocumentState {
     this._documentState = {
       version: 0,
       vectorClock: {},
@@ -896,8 +896,8 @@ export class CollabClient {
   applyLocalEdit(
     path: string,
     type: CollabOperation['type'],
-    value?: any,
-    oldValue?: any
+    value?: unknown,
+    oldValue?: unknown
   ): CollabOperation | null {
     if (!this._documentState || !this._currentUser) return null;
 

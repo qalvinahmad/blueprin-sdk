@@ -93,6 +93,7 @@ export class OpenRouterClient {
   /**
    * Chat completions - unified text/LLM endpoint
    */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw OpenRouter response (shape depends on model/stream); `any` is part of the 1.x API
   async chatCompletion(options: ChatCompletionOptions): Promise<any> {
     const {
       model = 'openai/gpt-4.1-mini',
@@ -104,7 +105,7 @@ export class OpenRouterClient {
       response_format,
     } = options;
 
-    const body: Record<string, any> = {
+    const body: Record<string, unknown> = {
       model,
       messages,
       stream,
@@ -128,6 +129,7 @@ export class OpenRouterClient {
   /**
    * Generate image
    */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- provider-specific image payload; `any` is part of the 1.x API
   async generateImage(options: ImageGenerationOptions): Promise<any> {
     const {
       model = 'black-forest-labs/flux-schnell',
@@ -140,7 +142,7 @@ export class OpenRouterClient {
       seed,
     } = options;
 
-    const body: Record<string, any> = {
+    const body: Record<string, unknown> = {
       model,
       prompt,
       width,
@@ -196,8 +198,8 @@ export class OpenRouterClient {
         credits: result.totalCredits,
         usage: result.totalUsage,
       };
-    } catch (error: any) {
-      return { valid: false, error: error.message };
+    } catch (error) {
+      return { valid: false, error: (error as Error).message };
     }
   }
 
@@ -236,9 +238,9 @@ export class OpenRouterClient {
   private async fetchWithRetry(
     endpoint: string,
     options: RequestInit = {}
-  ): Promise<any> {
+  ): Promise<unknown> {
     let attempt = 0;
-    let lastError: any = null;
+    let lastError: Error | null = null;
 
     while (attempt <= this.maxRetries) {
       try {
@@ -262,7 +264,7 @@ export class OpenRouterClient {
 
         clearTimeout(timeoutId);
 
-        let body: any;
+        let body: { error?: { message?: string } | string };
         const text = await response.text();
         try {
           body = text ? JSON.parse(text) : {};
@@ -291,8 +293,10 @@ export class OpenRouterClient {
           throw new Error('Rate limit exceeded');
         }
 
-        throw new Error(body.error?.message || `HTTP error ${response.status}`);
-      } catch (err: any) {
+        const apiError = body.error && typeof body.error === 'object' ? body.error.message : undefined;
+        throw new Error(apiError || `HTTP error ${response.status}`);
+      } catch (caught) {
+        const err = caught as Error;
         lastError = err;
 
         if (err.message === 'Invalid API key') {

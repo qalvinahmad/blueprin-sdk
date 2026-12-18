@@ -1,10 +1,23 @@
 /**
  * Formula Engine - Extensible calculation engine for RAB
  */
+
+import type { HooksLike, LoggerLike } from '../core/deps.js';
+
+type PipelineType = 'coefficient' | 'escalation' | 'allowance' | 'overhead' | 'profit' | 'tax';
+
+/** A formula step: receives the pipeline context (plus `currentValue`) and returns the new value. */
+export type FormulaEvaluator = (context: Record<string, unknown> & { currentValue: number }) => number | Promise<number>;
+
+interface FormulaEntry {
+  name: string;
+  evaluator: FormulaEvaluator;
+}
+
 export class FormulaEngine {
-  private _hooks: any;
-  private _logger: any;
-  private _pipelines: any;
+  private _hooks: HooksLike;
+  private _logger: LoggerLike;
+  private _pipelines: Record<PipelineType, FormulaEntry[]>;
   constructor({ hooks, logger }) {
     this._hooks = hooks;
     this._logger = logger;

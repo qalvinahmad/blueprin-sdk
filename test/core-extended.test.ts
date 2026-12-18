@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { EventBus } from '../lib/src/core/event-bus.ts';
 import { HookRegistry } from '../lib/src/core/hook-registry.ts';
 import { Logger } from '../lib/src/core/logger.ts';

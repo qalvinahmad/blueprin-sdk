@@ -4,7 +4,7 @@ import { MaterialClient } from '../lib/src/material/index.ts';
 
 function createMockSupabase() {
   const createChain = (returnData = null, returnError = null) => {
-    const chain: any = {
+    const chain = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
       ilike: vi.fn().mockReturnThis(),
@@ -13,12 +13,11 @@ function createMockSupabase() {
       delete: vi.fn().mockReturnThis(),
       single: vi.fn().mockResolvedValue({ data: returnData, error: returnError }),
     };
-    chain.then = chain.single.then;
     return chain;
   };
 
   return {
-    from: vi.fn().mockImplementation((table) => createChain(null, null)),
+    from: vi.fn().mockImplementation(() => createChain(null, null)),
     _createChain: createChain,
   };
 }
@@ -63,6 +62,7 @@ describe('MaterialClient Marketplace Products', () => {
 
     const products = await client.listMarketplaceProducts({ partnerId: 'p1', category: 'bahan', search: 'semen', aktif: true });
     expect(mockSupabase.from).toHaveBeenCalledWith('materials');
+    expect(products).toEqual([expect.objectContaining({ name: 'Semen', category: 'BAHAN', unit: 'sak', price: 65000 })]);
   });
 
   it('should list marketplace products with no filters', async () => {
@@ -241,7 +241,6 @@ describe('MaterialClient Marketplace Products', () => {
   });
 
   it('should throw on deleteMarketplaceProduct error', async () => {
-    const eq1 = vi.fn().mockReturnThis();
     const eq2 = vi.fn().mockResolvedValue({ error: new Error('Delete failed') });
     mockSupabase.from.mockReturnValue({
       delete: vi.fn().mockReturnThis(),

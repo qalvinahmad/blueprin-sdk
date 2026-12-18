@@ -4,7 +4,6 @@ import {
   CostAnomalyDetector,
   detectCostAnomalies,
   summarizeAnomalies,
-  DEFAULT_BENCHMARK_PRICES,
 } from '../lib/src/rab/index.ts';
 
 describe('Cost Anomaly & BOQ Audit Engine Suite', () => {

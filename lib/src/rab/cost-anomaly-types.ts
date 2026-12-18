@@ -29,7 +29,10 @@ export interface AnomalyFinding {
   id: string;
   severity: AnomalySeverity;
   type: AnomalyType;
+  /** The audited input item (as passed in by the caller). */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- echoes caller-supplied items back; `any` is part of the 1.x API
   item?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- echoes caller-supplied items back; `any` is part of the 1.x API
   affectedItems?: any[];
   message: string;
   recommendation: string;
@@ -47,6 +50,29 @@ export interface AnomalySummary {
   totalSaving: number;
   healthyItemsCount?: number;
   riskScore?: number; // 0 - 100 risk score
+}
+
+/**
+ * Fields read from each audited RAB / BOQ item. English and Indonesian field
+ * names are both accepted; any other fields are ignored.
+ */
+export interface RabAuditItem {
+  id?: string;
+  uraian?: string;
+  description?: string;
+  work_name?: string;
+  nama_item?: string;
+  code?: string;
+  kode?: string;
+  unit?: string;
+  satuan?: string;
+  volume?: number | string;
+  unit_price?: number | string;
+  harga_satuan?: number | string;
+  hargaSatuan?: number | string;
+  subtotal?: number | string;
+  total_price?: number | string;
+  totalHarga?: number | string;
 }
 
 export interface CostAnomalyOptions {

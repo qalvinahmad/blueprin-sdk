@@ -4,8 +4,6 @@ import {
   AuthenticationError,
   ScopePermissionError,
   RateLimitError,
-  NotFoundError,
-  BlueprinApiError,
 } from '../lib/src/client/index.js';
 
 describe('BlueprinClient & Public API Subclients', () => {
@@ -41,8 +39,7 @@ describe('BlueprinClient & Public API Subclients', () => {
     const result = await client.ahs.list({ kelompok: 'pasangan', limit: 10 });
 
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
-    const calledUrl = (globalThis.fetch as any).mock.calls[0][0];
-    const calledOpts = (globalThis.fetch as any).mock.calls[0][1];
+    const [calledUrl, calledOpts] = vi.mocked(globalThis.fetch).mock.calls[0] as [string, { headers: Record<string, string> }];
 
     expect(calledUrl).toContain('/api/public/ahs?kelompok=pasangan&limit=10');
     expect(calledOpts.headers['X-API-Key']).toBe('bpak_test123456789');
@@ -60,7 +57,7 @@ describe('BlueprinClient & Public API Subclients', () => {
     const client = new BlueprinClient({ authToken: 'session-token' });
     await client.ahs.list();
 
-    const calledOpts = (globalThis.fetch as any).mock.calls[0][1];
+    const [, calledOpts] = vi.mocked(globalThis.fetch).mock.calls[0] as [string, { headers: Record<string, string> }];
     expect(calledOpts.headers.Authorization).toBe('Bearer session-token');
     expect(calledOpts.headers['X-API-Key']).toBeUndefined();
   });
@@ -117,7 +114,7 @@ describe('BlueprinClient & Public API Subclients', () => {
     const client = new BlueprinClient({ apiKey: 'bpak_test' });
     const result = await client.plans.list();
 
-    const calledOpts = (globalThis.fetch as any).mock.calls[0][1];
+    const [, calledOpts] = vi.mocked(globalThis.fetch).mock.calls[0] as [string, { headers: Record<string, string> }];
     expect(calledOpts.headers['X-API-Key']).toBeUndefined();
     expect(result.data[0].code).toBe('api_free');
   });

@@ -3,12 +3,24 @@
  */
 
 import { generateId } from '../utils/index.js';
+import type { EventsLike, HooksLike, StorageLike, SupabaseClientLike } from '../core/deps.js';
+
+/** Filters accepted by the partner/product list methods; unknown keys are ignored. */
+interface MarketplaceFilters {
+  type?: string;
+  city?: string;
+  search?: string;
+  active?: boolean;
+  verified?: boolean;
+  partnerId?: string;
+  category?: string;
+}
 
 export class MarketplaceClient {
-  private _storage: any;
-  private _hooks: any;
-  private _events: any;
-  private _supabase: any;
+  private _storage: StorageLike;
+  private _hooks: HooksLike;
+  private _events: EventsLike;
+  private _supabase: SupabaseClientLike;
   static PARTNER_TYPES = ['supplier', 'tukang', 'subkontraktor'];
   static CATEGORIES = ['BAHAN', 'ALAT', 'UPAH'];
   static ORDER_STATUSES = ['active', 'completed', 'cancelled'];
@@ -22,7 +34,8 @@ export class MarketplaceClient {
     this._supabase = supabaseClient;
   }
 
-  async listPartners(filters: any = {}) {
+  async listPartners(filterOptions: object = {}) {
+    const filters = filterOptions as MarketplaceFilters;
     if (this._supabase) {
       let query = this._supabase.from('marketplace_partners').select('*');
       if (filters.type) query = query.eq('type', filters.type);
@@ -40,7 +53,7 @@ export class MarketplaceClient {
   /**
    * List suppliers (type='supplier') from marketplace_partners.
    */
-  async listSuppliers(filters: any = {}) {
+  async listSuppliers(filters: object = {}) {
     return this.listPartners({ ...filters, type: 'supplier' });
   }
 
@@ -48,14 +61,14 @@ export class MarketplaceClient {
    * List tukang (type='tukang') from marketplace_partners.
    * @deprecated Use `listWorkers()` instead
    */
-  async listTukang(filters: any = {}) {
+  async listTukang(filters: object = {}) {
     return this.listPartners({ ...filters, type: 'tukang' });
   }
 
   /**
    * List workers (type='tukang') from marketplace_partners.
    */
-  async listWorkers(filters: any = {}) {
+  async listWorkers(filters: object = {}) {
     return this.listPartners({ ...filters, type: 'tukang' });
   }
 
@@ -73,7 +86,8 @@ export class MarketplaceClient {
     return partners.find((p) => p.id === partnerId) || null;
   }
 
-  async listProducts(filters: any = {}) {
+  async listProducts(filterOptions: object = {}) {
+    const filters = filterOptions as MarketplaceFilters;
     if (this._supabase) {
       let query = this._supabase.from('materials').select('*');
       if (filters.partnerId) query = query.eq('partner_id', filters.partnerId);

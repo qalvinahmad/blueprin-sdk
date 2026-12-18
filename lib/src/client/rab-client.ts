@@ -1,7 +1,7 @@
 import type { PublicRabItem, ListRabParams, ApiResponse } from './types.js';
 
 export class RabClient {
-  constructor(private requestFn: <T>(endpoint: string, params?: Record<string, any>) => Promise<ApiResponse<T>>) {}
+  constructor(private requestFn: <T>(endpoint: string, params?: object) => Promise<ApiResponse<T>>) {}
 
   /**
    * List budget plan (RAB - Rencana Anggaran Biaya) items for a specific project

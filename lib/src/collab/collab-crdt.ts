@@ -78,10 +78,12 @@ export function applyOperation(
   const newData = JSON.parse(JSON.stringify(state.data));
   const pathParts = operation.path.split('.').filter(Boolean);
 
-  let target: any = newData;
+  // Navigate the (JSON) document to the parent of the edited key.
+  type JsonNode = Record<string | number, unknown>;
+  let target = newData as JsonNode;
   for (let i = 0; i < pathParts.length - 1; i++) {
     const key = isNaN(Number(pathParts[i])) ? pathParts[i] : Number(pathParts[i]);
-    target = target[key];
+    target = target[key] as JsonNode;
     if (target === undefined) return state;
   }
 
@@ -173,8 +175,8 @@ export function createOperation(
   roomId: string,
   type: CollabOperation['type'],
   path: string,
-  value?: any,
-  oldValue?: any,
+  value?: unknown,
+  oldValue?: unknown,
   vectorClock: Record<string, number> = {}
 ): CollabOperation {
   return {

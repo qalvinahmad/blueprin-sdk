@@ -68,7 +68,7 @@ describe('OpenRouterClient Extended', () => {
 
     expect(response.id).toBe('chat-1');
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
-    const bodySent = JSON.parse((globalThis.fetch as any).mock.calls[0][1].body);
+    const bodySent = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body));
     expect(bodySent.response_format).toEqual({ type: 'json_object' });
     expect(bodySent.temperature).toBe(0.5);
   });
@@ -97,7 +97,7 @@ describe('OpenRouterClient Extended', () => {
     });
 
     expect(img.url).toBe('https://example.com/img.png');
-    const bodySent = JSON.parse((globalThis.fetch as any).mock.calls[0][1].body);
+    const bodySent = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body));
     expect(bodySent.negative_prompt).toBe('blurry');
     expect(bodySent.seed).toBe(42);
   });

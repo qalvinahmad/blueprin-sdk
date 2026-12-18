@@ -5,6 +5,7 @@ import {
   DEFAULT_USER_PREFERENCES,
   formatNumberWithSeparator,
 } from '../lib/src/index.ts';
+import type { UserPreferences } from '../lib/src/index.ts';
 
 describe('User Preferences & Table 3-Digit Notation Suite', () => {
   let sdk: BlueprinSDK;
@@ -123,9 +124,9 @@ describe('User Preferences & Table 3-Digit Notation Suite', () => {
 
   describe('6. Preferences Persistence and Events', () => {
     it('emits event and updates preferences in memory and storage', async () => {
-      let eventPayload: any = null;
+      const received: { preferences?: UserPreferences } = {};
       sdk.events.on('blueprin:preferences:updated', (data) => {
-        eventPayload = data.preferences;
+        received.preferences = data.preferences;
       });
 
       const updated = await sdk.preferences.updatePreferences({
@@ -139,7 +140,7 @@ describe('User Preferences & Table 3-Digit Notation Suite', () => {
 
       expect(updated.theme).toBe('dark');
       expect(updated.table.numberSeparator).toBe('dot');
-      expect(eventPayload?.theme).toBe('dark');
+      expect(received.preferences?.theme).toBe('dark');
     });
   });
 });

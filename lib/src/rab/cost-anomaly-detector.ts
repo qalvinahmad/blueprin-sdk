@@ -9,11 +9,11 @@
 import { formatIDR } from '../utils/index.js';
 import type {
   AnomalySeverity,
-  AnomalyType,
   AnomalyFinding,
   AnomalySummary,
   BenchmarkPriceEntry,
   CostAnomalyOptions,
+  RabAuditItem,
 } from './cost-anomaly-types.js';
 
 export const DEFAULT_FICTITIOUS_KEYWORDS = [
@@ -106,11 +106,12 @@ function findMatchingBenchmark(
  * Detects cost anomalies across a list of BOQ / RAB items.
  */
 export function detectCostAnomalies(
-  rabItems: any[] = [],
+  items: readonly object[] = [],
   options: CostAnomalyOptions = {}
 ): AnomalyFinding[] {
   const findings: AnomalyFinding[] = [];
-  if (!rabItems || rabItems.length === 0) return findings;
+  if (!items || items.length === 0) return findings;
+  const rabItems = items as readonly RabAuditItem[];
 
   const benchmarkCatalog = {
     ...DEFAULT_BENCHMARK_PRICES,
@@ -122,8 +123,11 @@ export function detectCostAnomalies(
   const fictitiousKeywords = options.fictitiousKeywords ?? DEFAULT_FICTITIOUS_KEYWORDS;
 
   // Build internal grouped maps
-  const byUraian = new Map<string, { item: any; price: number }[]>();
-  const byCode = new Map<string, any[]>();
+  type NormalizedItem = RabAuditItem & {
+    id: string; uraian: string; kode: string; satuan: string; volume: number; harga_satuan: number;
+  };
+  const byUraian = new Map<string, { item: NormalizedItem; price: number }[]>();
+  const byCode = new Map<string, NormalizedItem[]>();
   let suspiciousRoundCount = 0;
 
   rabItems.forEach((item, index) => {
@@ -135,7 +139,7 @@ export function detectCostAnomalies(
     const unitPrice = Number(item.unit_price || item.harga_satuan || item.hargaSatuan) || 0;
     const statedSubtotal = Number(item.subtotal || item.total_price || item.totalHarga) || 0;
 
-    const normalizedItem = {
+    const normalizedItem: NormalizedItem = {
       ...item,
       id: rawId,
       uraian: name,
@@ -250,8 +254,9 @@ export function detectCostAnomalies(
   });
 
   // 6. Check Internal Outliers
-  byUraian.forEach((entries, uraian) => {
+  byUraian.forEach((entries) => {
     if (entries.length < 3) return;
+
     const prices = entries.map((e) => e.price);
     const med = calculateMedian(prices);
     const max = Math.max(...prices);
@@ -333,7 +338,7 @@ export class CostAnomalyDetector {
   /**
    * Run comprehensive cost anomaly audit on a set of RAB items.
    */
-  audit(rabItems: any[]): { findings: AnomalyFinding[]; summary: AnomalySummary } {
+  audit(rabItems: readonly object[]): { findings: AnomalyFinding[]; summary: AnomalySummary } {
     const findings = detectCostAnomalies(rabItems, this._options);
     const summary = summarizeAnomalies(findings, rabItems.length);
     return { findings, summary };

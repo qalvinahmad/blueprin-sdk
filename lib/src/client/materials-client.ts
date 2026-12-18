@@ -1,7 +1,7 @@
 import type { PublicMaterial, ListMaterialsParams, ApiResponse } from './types.js';
 
 export class MaterialsClient {
-  constructor(private requestFn: <T>(endpoint: string, params?: Record<string, any>) => Promise<ApiResponse<T>>) {}
+  constructor(private requestFn: <T>(endpoint: string, params?: object) => Promise<ApiResponse<T>>) {}
 
   /**
    * List or search materials, labor, or tools

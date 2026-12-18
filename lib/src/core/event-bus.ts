@@ -3,11 +3,26 @@
  */
 
 import { RateLimiter } from '../utils/index.js';
+import type { Logger } from './logger.js';
+
+/** Options accepted by {@link EventBus.on}. */
+export interface EventListenerOptions {
+  pluginId?: string;
+  priority?: number;
+}
+
+type EventCallback = (data?: unknown) => unknown;
+
+interface ListenerEntry {
+  callback: EventCallback;
+  pluginId?: string;
+  priority: number;
+}
 
 export class EventBus {
-  private _logger: any;
-  private _listeners: any;
-  private _pluginRateLimiter: any;
+  private _logger: Pick<Logger, 'debug' | 'error' | 'warn'>;
+  private _listeners: Map<string, ListenerEntry[]>;
+  private _pluginRateLimiter: RateLimiter;
   constructor({ logger }) {
     this._logger = logger;
     this._listeners = new Map();
@@ -15,13 +30,13 @@ export class EventBus {
     this._pluginRateLimiter = new RateLimiter(100, 1000);
   }
 
-  on(eventName, callback, options: any = {}) {
+  on(eventName, callback, options: EventListenerOptions = {}) {
     if (!this._listeners.has(eventName)) {
       this._listeners.set(eventName, []);
     }
 
     const entry = { callback, pluginId: options.pluginId, priority: options.priority ?? 0 };
-    const list = this._listeners.get(eventName);
+    const list = this._listeners.get(eventName)!;
     list.push(entry);
     list.sort((a, b) => b.priority - a.priority);
 
@@ -65,7 +80,7 @@ export class EventBus {
     }
   }
 
-  removeAllListeners(eventName) {
+  removeAllListeners(eventName?: string) {
     if (eventName) {
       this._listeners.delete(eventName);
     } else {
@@ -84,7 +99,7 @@ export class EventBus {
     }
   }
 
-  listenerCount(eventName) {
+  listenerCount(eventName?: string) {
     if (eventName) {
       return this._listeners.get(eventName)?.length ?? 0;
     }
@@ -97,7 +112,7 @@ export class EventBus {
 
   createScoped(pluginId) {
     return {
-      on: (eventName, callback, options: any = {}) =>
+      on: (eventName, callback, options: EventListenerOptions = {}) =>
         this.on(eventName, callback, { ...options, pluginId }),
       once: (eventName, callback) => {
         const wrapper = (...args) => {
