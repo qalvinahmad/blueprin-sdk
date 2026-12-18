@@ -1,8 +1,9 @@
 import { createRequire } from 'node:module';
 import { readFile, access } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = resolve(import.meta.dirname, '..');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')  // import.meta.dirname needs Node >=20.11;
 const pkg = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
 const requireFromRoot = createRequire(resolve(root, 'package.json'));
 
