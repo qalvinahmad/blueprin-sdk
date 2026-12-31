@@ -29,7 +29,7 @@ describe('formatIDR', () => {
 
 describe('formatDate', () => {
   it('should format date string', () => {
-    const result = formatDate('2026-08-01');
+    const result = formatDate('2026-08-15');
     expect(result).toContain('Agustus');
     expect(result).toContain('2026');
   });
@@ -42,6 +42,25 @@ describe('formatDate', () => {
 });
 
 describe('formatRelativeTime', () => {
+  it('formats English relative times and switches to a calendar date at seven days', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 0, 15, 12));
+      const minute = 60 * 1000;
+      const hour = 60 * minute;
+      const day = 24 * hour;
+      const ago = (ms: number) => formatRelativeTime(new Date(Date.now() - ms), 'en');
+
+      expect(ago(minute - 1)).toBe('just now');
+      expect(ago(hour - 1)).toBe('59 minutes ago');
+      expect(ago(day - 1)).toBe('23 hours ago');
+      expect(ago(7 * day - 1)).toBe('6 days ago');
+      expect(ago(7 * day)).toBe('January 8, 2026');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('should return "baru saja" for recent times', () => {
     const now = new Date();
     expect(formatRelativeTime(now)).toBe('baru saja');
